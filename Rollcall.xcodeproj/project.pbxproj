@@ -7,22 +7,94 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		98D4087470E1C5E225FFF8BA /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25B1748C29FCE13EC261302C /* ContentView.swift */; };
+		4906C4812355F93487722D73 /* Stop.swift in Sources */ = {isa = PBXBuildFile; fileRef = C72BF8C5C031FDD0A3132B74 /* Stop.swift */; };
+		4B4D3F4E7932B0C613F228B4 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED250786CB1775D01947D255 /* AppModel.swift */; };
+		640B1169D4A78610D47025C1 /* IndexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A483887668DB43901E27072 /* IndexTests.swift */; };
+		89AABC0BBD0D16457CBA689E /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0367CDA69CEECD0500AF5E9 /* Models.swift */; };
+		94CF4EA9980AAD6B36DB0A17 /* PlaceNamer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B31FD32D65E095D01727652 /* PlaceNamer.swift */; };
+		A7E7CB011E40F98B2F677FEC /* SQLite.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3937582F0FFBD6B5E459500E /* SQLite.swift */; };
+		ABCB34E61A4F9E803D3417A4 /* DayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FEE5FAA5282AC4B5B27A285 /* DayView.swift */; };
+		D126213C1C89E3BCA52DD9F6 /* Indexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BF998A67E39120DA47F3F09 /* Indexer.swift */; };
+		DCB4B992037C4843FBEE4445 /* PhotoViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73A6E70931D9E430DA1F67D /* PhotoViews.swift */; };
+		DCB96BA9829EB77A5446671A /* Database.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B845F11F5336E20D3D34946 /* Database.swift */; };
 		E41E952C08A9AE91E0F4DD42 /* RollcallApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12E4C0E5858140838F20315D /* RollcallApp.swift */; };
+		FEB7AFAC6F36B0A228B18E53 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFD6F83EDE1D1B3C6583CA2 /* HomeView.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		89B66310F52C8F06F9DC35CA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 905845FAD254276523CD36FE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9DB6FEFFFD7D4BE82172284A;
+			remoteInfo = Rollcall;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		12E4C0E5858140838F20315D /* RollcallApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RollcallApp.swift; sourceTree = "<group>"; };
 		13C82F280CB220B602E14BD7 /* Rollcall.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Rollcall.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		25B1748C29FCE13EC261302C /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		2FEE5FAA5282AC4B5B27A285 /* DayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayView.swift; sourceTree = "<group>"; };
+		3937582F0FFBD6B5E459500E /* SQLite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLite.swift; sourceTree = "<group>"; };
+		3B31FD32D65E095D01727652 /* PlaceNamer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceNamer.swift; sourceTree = "<group>"; };
+		4A483887668DB43901E27072 /* IndexTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IndexTests.swift; sourceTree = "<group>"; };
+		5BF998A67E39120DA47F3F09 /* Indexer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Indexer.swift; sourceTree = "<group>"; };
+		6B845F11F5336E20D3D34946 /* Database.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Database.swift; sourceTree = "<group>"; };
+		A0367CDA69CEECD0500AF5E9 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		B73A6E70931D9E430DA1F67D /* PhotoViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoViews.swift; sourceTree = "<group>"; };
+		C72BF8C5C031FDD0A3132B74 /* Stop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stop.swift; sourceTree = "<group>"; };
+		ED250786CB1775D01947D255 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		EFFD6F83EDE1D1B3C6583CA2 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		F288CA58DCBBD422BB4C6A03 /* RollcallTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = RollcallTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
+		631DA745C71A80676D0D8861 /* Data */ = {
+			isa = PBXGroup;
+			children = (
+				6B845F11F5336E20D3D34946 /* Database.swift */,
+				A0367CDA69CEECD0500AF5E9 /* Models.swift */,
+				3937582F0FFBD6B5E459500E /* SQLite.swift */,
+				C72BF8C5C031FDD0A3132B74 /* Stop.swift */,
+			);
+			path = Data;
+			sourceTree = "<group>";
+		};
+		71141D91BCC6F30E58DEFE06 /* RollcallTests */ = {
+			isa = PBXGroup;
+			children = (
+				4A483887668DB43901E27072 /* IndexTests.swift */,
+			);
+			path = RollcallTests;
+			sourceTree = "<group>";
+		};
+		75BE1399E84E5E75DA874BBA /* Index */ = {
+			isa = PBXGroup;
+			children = (
+				5BF998A67E39120DA47F3F09 /* Indexer.swift */,
+				3B31FD32D65E095D01727652 /* PlaceNamer.swift */,
+			);
+			path = Index;
+			sourceTree = "<group>";
+		};
+		76F9C41A6A6921A6DD267779 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				2FEE5FAA5282AC4B5B27A285 /* DayView.swift */,
+				EFFD6F83EDE1D1B3C6583CA2 /* HomeView.swift */,
+				B73A6E70931D9E430DA1F67D /* PhotoViews.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
 		7FD5917C5E9498F4561BBF13 /* Rollcall */ = {
 			isa = PBXGroup;
 			children = (
-				25B1748C29FCE13EC261302C /* ContentView.swift */,
+				ED250786CB1775D01947D255 /* AppModel.swift */,
 				12E4C0E5858140838F20315D /* RollcallApp.swift */,
+				631DA745C71A80676D0D8861 /* Data */,
+				75BE1399E84E5E75DA874BBA /* Index */,
+				76F9C41A6A6921A6DD267779 /* Views */,
 			);
 			path = Rollcall;
 			sourceTree = "<group>";
@@ -31,6 +103,7 @@
 			isa = PBXGroup;
 			children = (
 				13C82F280CB220B602E14BD7 /* Rollcall.app */,
+				F288CA58DCBBD422BB4C6A03 /* RollcallTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -39,6 +112,7 @@
 			isa = PBXGroup;
 			children = (
 				7FD5917C5E9498F4561BBF13 /* Rollcall */,
+				71141D91BCC6F30E58DEFE06 /* RollcallTests */,
 				AA2453911ED039C5DCC86B06 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -46,6 +120,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		1F3829C382DE6ACB22CF186B /* RollcallTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 293EEB8346B1795188957931 /* Build configuration list for PBXNativeTarget "RollcallTests" */;
+			buildPhases = (
+				F866108C60242FE88AF15470 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				8A6AD9085FCD25DBCD8F9E41 /* PBXTargetDependency */,
+			);
+			name = RollcallTests;
+			packageProductDependencies = (
+			);
+			productName = RollcallTests;
+			productReference = F288CA58DCBBD422BB4C6A03 /* RollcallTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		9DB6FEFFFD7D4BE82172284A /* Rollcall */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = EE4327311FC25E14251B6753 /* Build configuration list for PBXNativeTarget "Rollcall" */;
@@ -89,21 +181,47 @@
 			projectRoot = "";
 			targets = (
 				9DB6FEFFFD7D4BE82172284A /* Rollcall */,
+				1F3829C382DE6ACB22CF186B /* RollcallTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXSourcesBuildPhase section */
+		F866108C60242FE88AF15470 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				640B1169D4A78610D47025C1 /* IndexTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		FD76B966B88672F192374B8A /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				98D4087470E1C5E225FFF8BA /* ContentView.swift in Sources */,
+				4B4D3F4E7932B0C613F228B4 /* AppModel.swift in Sources */,
+				DCB96BA9829EB77A5446671A /* Database.swift in Sources */,
+				ABCB34E61A4F9E803D3417A4 /* DayView.swift in Sources */,
+				FEB7AFAC6F36B0A228B18E53 /* HomeView.swift in Sources */,
+				D126213C1C89E3BCA52DD9F6 /* Indexer.swift in Sources */,
+				89AABC0BBD0D16457CBA689E /* Models.swift in Sources */,
+				DCB4B992037C4843FBEE4445 /* PhotoViews.swift in Sources */,
+				94CF4EA9980AAD6B36DB0A17 /* PlaceNamer.swift in Sources */,
 				E41E952C08A9AE91E0F4DD42 /* RollcallApp.swift in Sources */,
+				A7E7CB011E40F98B2F677FEC /* SQLite.swift in Sources */,
+				4906C4812355F93487722D73 /* Stop.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		8A6AD9085FCD25DBCD8F9E41 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9DB6FEFFFD7D4BE82172284A /* Rollcall */;
+			targetProxy = 89B66310F52C8F06F9DC35CA /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		21D55A301D6BC90F2000356F /* Debug */ = {
@@ -114,7 +232,6 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Rollcall;
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Rollcall uses your location to name the places in your photos.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Rollcall reads your whole photo library (dates, places and what's in each photo) so you can ask questions about it.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -249,6 +366,24 @@
 			};
 			name = Debug;
 		};
+		97DD2E8A40CA90FBE0842D04 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.mhan.RollcallTests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Rollcall.app/Rollcall";
+			};
+			name = Debug;
+		};
 		A97AA230F9B715B7EE4189BB /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -257,7 +392,6 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Rollcall;
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Rollcall uses your location to name the places in your photos.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Rollcall reads your whole photo library (dates, places and what's in each photo) so you can ask questions about it.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -273,6 +407,24 @@
 			};
 			name = Release;
 		};
+		D0B20771C0A11B23CFB25C01 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.mhan.RollcallTests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Rollcall.app/Rollcall";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -281,6 +433,15 @@
 			buildConfigurations = (
 				8AEB476291D91E6E8F296ACF /* Debug */,
 				689F282523932D9087DAC6A2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		293EEB8346B1795188957931 /* Build configuration list for PBXNativeTarget "RollcallTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				97DD2E8A40CA90FBE0842D04 /* Debug */,
+				D0B20771C0A11B23CFB25C01 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

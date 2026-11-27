@@ -6,9 +6,15 @@ Boston last month?", "show me every sunset from the summer".
 
 Built only for my own phone (free Apple ID, no App Store).
 
+## Status
+
+Step 1 works: the app indexes every photo's date, place and type into an on-device SQLite file, names the
+places, and shows a timeline of days. Each day opens to a map of where you went and your stops in order, each
+with its photos. Steps 2–4 are next.
+
 ## Plan
 
-1. **Index (free, on the phone).** Read every photo's date, GPS location and type (photo, video,
+1. **Index (free, on the phone). Done.** Read every photo's date, GPS location and type (photo, video,
    screenshot, selfie) into a local database. Turn locations into place names, grouping nearby photos so
    the geocoder isn't called once per photo; for food photos, look up the restaurant at that spot.
    This alone answers "where was I on X".
@@ -17,10 +23,12 @@ Built only for my own phone (free Apple ID, no App Store).
    long first pass while the app is open and charging, then only on new photos.
 3. **Ask (Claude + tools).** A chat screen where Claude searches the local index by date, place and
    description, and answers with the matching photos inline.
-4. **Keep up.** Pick up new and deleted photos with PhotoKit change tokens each time the app opens.
+4. **Keep up.** Pick up new, edited and deleted photos each time the app opens (done as part of step 1).
 
 Known limits: Photos' People names aren't available to apps; iCloud-only photos have to be downloaded at
-small size first; iOS won't run the first pass for hours in the background.
+small size first; iOS won't run the first pass for hours in the background. Days and times use the phone's
+current time zone, so a trip abroad shows home-time clock times (fixable later by reading each photo's EXIF
+time-zone offset).
 
 ## Setup
 

@@ -21,4 +21,20 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Rollcall reads your whole photo library (dates, places and what's in each photo) so you can ask questions about it."
-        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Rollcall uses your location to name the places in your photos."
+  RollcallTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [RollcallTests]
+    dependencies:
+      - target: Rollcall
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+schemes:
+  Rollcall:
+    build:
+      targets:
+        Rollcall: all
+    test:
+      targets: [RollcallTests]
