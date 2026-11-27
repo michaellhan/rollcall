@@ -264,6 +264,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					9DB6FEFFFD7D4BE82172284A = {
+						DevelopmentTeam = 964VY7RPK4;
+					};
 				};
 			};
 			buildConfigurationList = 05C67180E74D717A50EE1882 /* Build configuration list for PBXProject "Rollcall" */;
@@ -366,6 +369,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 964VY7RPK4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Rollcall/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Rollcall;
@@ -528,6 +532,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 964VY7RPK4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Rollcall/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Rollcall;

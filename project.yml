@@ -18,6 +18,7 @@ targets:
       base:
         INFOPLIST_FILE: Rollcall/Info.plist  # merged with the generated keys; carries the built-in test key
         PRODUCT_BUNDLE_IDENTIFIER: com.mhan.rollcall
+        DEVELOPMENT_TEAM: 964VY7RPK4  # the owner's free Apple ID team, for installing on their phone
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: 1
         SWIFT_VERSION: "5.0"
