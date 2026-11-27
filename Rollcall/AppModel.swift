@@ -42,6 +42,9 @@ final class AppModel {
     }
     var chat: [ChatTurn] = []
     var asking: Bool { askTask != nil }
+    /// The saved chat on screen (nil until its first answer is saved).
+    var chatID: Int64?
+    var savedChats: [ChatSummary] = []
 
     let db: Database?
     private let indexer: Indexer?
@@ -136,6 +139,7 @@ final class AppModel {
             captionStats = try await db.captionStats()
             usage = try await db.usage()
             batches = try await db.openBatches()
+            savedChats = try await db.chats()
         } catch {
             lastError = "Couldn't read the index: \(error)"
         }
@@ -332,9 +336,61 @@ final class AppModel {
                     $0.status = nil
                 }
             }
+            await self?.saveChat()
             self?.askTask = nil
             Task { await self?.reload() }
         }
+    }
+
+    /// Saves the chat on screen after each answer. A chat is only stored once something was answered, so a
+    /// first question that failed (say, a bad key) doesn't fill the history.
+    private func saveChat() async {
+        guard let db, let asker, let first = chat.first else { return }
+        let turns = chat.filter { $0.answer != nil || $0.error != nil }.map { turn in
+            SavedTurn(question: turn.question, answer: turn.answer?.text,
+                      photoIDs: turn.answer?.photos.map(\.id) ?? [], cost: turn.answer?.cost ?? 0, error: turn.error)
+        }
+        guard chatID != nil || turns.contains(where: { $0.answer != nil }) else { return }
+        let saved = SavedChat(id: chatID, title: SavedChat.title(for: first.question), model: chatModel.rawValue,
+                              state: await asker.state(), turns: turns)
+        do {
+            chatID = try await db.saveChat(saved)
+            savedChats = try await db.chats()
+        } catch {
+            lastError = "Couldn't save the chat: \(error)"
+        }
+    }
+
+    /// Opens a saved chat so it can be read and carried on.
+    func openChat(_ id: Int64) async {
+        guard askTask == nil, let db, let asker else { return }
+        do {
+            guard let saved = try await db.chat(id: id) else { return }
+            let photos = try await db.photos(ids: saved.turns.flatMap(\.photoIDs))
+            try await asker.restore(saved.state)
+            chat = saved.turns.map { turn in
+                var t = ChatTurn(question: turn.question)
+                if let text = turn.answer {
+                    t.answer = AskAnswer(text: text, photos: turn.photoIDs.compactMap { photos[$0] }, cost: turn.cost)
+                }
+                t.error = turn.error
+                return t
+            }
+            chatID = id
+            if let model = CaptionModel(rawValue: saved.model) { chatModel = model }
+        } catch {
+            lastError = "Couldn't open the chat: \(error)"
+        }
+    }
+
+    func deleteChat(_ id: Int64) async {
+        guard let db else { return }
+        if chatID == id {
+            guard askTask == nil else { return }
+            newChat()
+        }
+        try? await db.deleteChat(id: id)
+        savedChats = (try? await db.chats()) ?? savedChats.filter { $0.id != id }
     }
 
     func stopAsking() {
@@ -344,6 +400,7 @@ final class AppModel {
     func newChat() {
         guard askTask == nil else { return }
         chat = []
+        chatID = nil
         Task { await asker?.reset() }
     }
 

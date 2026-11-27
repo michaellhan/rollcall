@@ -5,6 +5,7 @@ struct AskView: View {
     @Environment(AppModel.self) private var model
     @State private var draft = ""
     @State private var selected: DayPhoto?
+    @State private var showingHistory = false
     @FocusState private var typing: Bool
 
     private let suggestions = [
@@ -38,6 +39,10 @@ struct AskView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
+                Button("History", systemImage: "clock.arrow.circlepath") { showingHistory = true }
+                    .disabled(model.savedChats.isEmpty)
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Menu {
                     @Bindable var model = model
                     Picker("Model", selection: $model.chatModel) {
@@ -50,11 +55,19 @@ struct AskView: View {
                 }
             }
         }
+        .sheet(isPresented: $showingHistory) {
+            ChatHistoryView { id in
+                showingHistory = false
+                Task { await model.openChat(id) }
+            }
+        }
         .fullScreenCover(item: $selected) { photo in
             PhotoViewer(photo: photo, place: photo.placeKey.flatMap { model.places[$0] })
         }
         .task {
-            // Test hook: `-ask "where was I on 2012-08-08?"`
+            // Test hooks: `-openChat 3` opens saved chat 3; `-ask "where was I on 2012-08-08?"` asks one.
+            let openID = UserDefaults.standard.integer(forKey: "openChat")
+            if openID > 0, model.chat.isEmpty { await model.openChat(Int64(openID)) }
             if let question = UserDefaults.standard.string(forKey: "ask"), model.chat.isEmpty { model.ask(question) }
         }
     }
@@ -82,6 +95,22 @@ struct AskView: View {
                 }
             } else {
                 NavigationLink("Add your Claude API key first", value: "describe")
+            }
+            if !model.savedChats.isEmpty {
+                Text("Recent chats")
+                    .font(.headline)
+                    .padding(.top, 12)
+                ForEach(model.savedChats.prefix(5)) { saved in
+                    Button {
+                        Task { await model.openChat(saved.id) }
+                    } label: {
+                        ChatRow(chat: saved)
+                    }
+                    .buttonStyle(.plain)
+                }
+                if model.savedChats.count > 5 {
+                    Button("All chats") { showingHistory = true }
+                }
             }
         }
     }
@@ -122,6 +151,52 @@ struct AskView: View {
         guard !model.asking else { return }
         model.ask(draft)
         draft = ""
+    }
+}
+
+/// Every saved chat, newest first. Swipe to delete.
+private struct ChatHistoryView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let onOpen: (Int64) -> Void
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(model.savedChats) { saved in
+                    Button { onOpen(saved.id) } label: { ChatRow(chat: saved) }
+                        .buttonStyle(.plain)
+                        .listRowBackground(saved.id == model.chatID ? Color.accentColor.opacity(0.12) : nil)
+                }
+                .onDelete { offsets in
+                    let ids = offsets.map { model.savedChats[$0].id }
+                    Task { for id in ids { await model.deleteChat(id) } }
+                }
+            }
+            .overlay {
+                if model.savedChats.isEmpty { ContentUnavailableView("No saved chats", systemImage: "bubble.left") }
+            }
+            .navigationTitle("Chats")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+    }
+}
+
+private struct ChatRow: View {
+    let chat: ChatSummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(chat.title).lineLimit(1)
+            Text("\(chat.updatedAt.formatted(.relative(presentation: .named))) · \(chat.turns) \(chat.turns == 1 ? "question" : "questions")")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 

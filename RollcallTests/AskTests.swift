@@ -306,6 +306,64 @@ final class AskTests: XCTestCase {
         XCTAssertEqual(third.map { $0["role"] as? String }, ["user", "assistant", "user", "assistant", "user"])
         XCTAssertEqual(third.last?["content"] as? String, "And sushi?")
     }
+
+    @MainActor func testSavedChatsPickUpWhereTheyLeftOff() async throws {
+        let db = try await sampleLibrary()
+        let toolUse = """
+            {"stop_reason":"tool_use","usage":{"input_tokens":10,"output_tokens":10},
+             "content":[{"type":"thinking","thinking":"","signature":"sig1"},
+                        {"type":"tool_use","id":"toolu_1","name":"search_photos","input":{"text":"ramen"}}]}
+            """
+        let final = """
+            {"stop_reason":"end_turn","usage":{"input_tokens":10,"output_tokens":10},
+             "content":[{"type":"text","text":"Here [[p1]]."}]}
+            """
+        StubProtocol.responses = [toolUse, final].map { Data($0.utf8) }
+        StubProtocol.requests = []
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let client = ClaudeClient(apiKey: "test", session: URLSession(configuration: config))
+
+        let first = Asker(db: db)
+        let answer = try await first.ask("When did I last have ramen?", client: client, model: .opus) { _ in }
+        let system = StubProtocol.requests.first?.json?["system"] as? String
+        let turn = SavedTurn(question: "When did I last have ramen?", answer: answer.text,
+                             photoIDs: answer.photos.map(\.id), cost: answer.cost, error: nil)
+        let id = try await db.saveChat(SavedChat(id: nil, title: SavedChat.title(for: turn.question),
+                                                 model: "claude-opus-5-5", state: await first.state(), turns: [turn]))
+        let list = try await db.chats()
+        XCTAssertEqual(list.map(\.title), ["When did I last have ramen?"])
+        XCTAssertEqual(list.first?.turns, 1)
+
+        // A fresh Asker (as after relaunching the app) carries on the same conversation.
+        let loaded = try await db.chat(id: id)
+        let saved = try XCTUnwrap(loaded)
+        XCTAssertEqual(saved.turns, [turn])
+        let second = Asker(db: db)
+        try await second.restore(saved.state)
+        StubProtocol.responses = [Data(final.utf8)]
+        StubProtocol.requests = []
+        let again = try await second.ask("And before that?", client: client, model: .opus) { _ in }
+        XCTAssertEqual(again.photos.map(\.id), answer.photos.prefix(1).map(\.id))  // p1 still means the same photo
+        let body = try XCTUnwrap(StubProtocol.requests.first?.json)
+        XCTAssertEqual(body["system"] as? String, system)
+        let messages = try XCTUnwrap(body["messages"] as? [[String: Any]])
+        XCTAssertEqual(messages.map { $0["role"] as? String }, ["user", "assistant", "user", "assistant", "user"])
+        let echoed = try XCTUnwrap(messages[1]["content"] as? [[String: Any]])
+        XCTAssertEqual(echoed.first?["signature"] as? String, "sig1")
+
+        // Updating keeps one row; deleting removes it.
+        var updated = saved
+        updated.turns.append(SavedTurn(question: "And before that?", answer: again.text, photoIDs: [], cost: 0))
+        updated.state = await second.state()
+        try await db.saveChat(updated)
+        let afterUpdate = try await db.chats()
+        XCTAssertEqual(afterUpdate.map(\.turns), [2])
+        try await db.deleteChat(id: id)
+        let afterDelete = try await db.chats()
+        XCTAssertEqual(afterDelete.count, 0)
+        XCTAssertEqual(SavedChat.title(for: String(repeating: "a", count: 80)).count, 58)
+    }
 }
 
 private actor Counter {
@@ -355,3 +413,4 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
 
     override func stopLoading() {}
 }
+

@@ -19,6 +19,7 @@
 		86C9DC301EE4973E421441C5 /* SearchResults.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3AAD33DC0DFEA4D31F456EF /* SearchResults.swift */; };
 		89AABC0BBD0D16457CBA689E /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0367CDA69CEECD0500AF5E9 /* Models.swift */; };
 		94CF4EA9980AAD6B36DB0A17 /* PlaceNamer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B31FD32D65E095D01727652 /* PlaceNamer.swift */; };
+		A79145C39B1D889E44C7FBD5 /* ChatStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A657B52D0E90832FD7F1D12 /* ChatStore.swift */; };
 		A7E7CB011E40F98B2F677FEC /* SQLite.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3937582F0FFBD6B5E459500E /* SQLite.swift */; };
 		ABCB34E61A4F9E803D3417A4 /* DayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FEE5FAA5282AC4B5B27A285 /* DayView.swift */; };
 		AD5062EBF618F45FD7E52F53 /* AskView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3338C0088AD1D85BBC192224 /* AskView.swift */; };
@@ -62,6 +63,7 @@
 		5BF998A67E39120DA47F3F09 /* Indexer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Indexer.swift; sourceTree = "<group>"; };
 		6B845F11F5336E20D3D34946 /* Database.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Database.swift; sourceTree = "<group>"; };
 		6D912E325AE055A08E829A0A /* Asker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Asker.swift; sourceTree = "<group>"; };
+		7A657B52D0E90832FD7F1D12 /* ChatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStore.swift; sourceTree = "<group>"; };
 		8C273AD213093417AF25A4E7 /* Batches.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Batches.swift; sourceTree = "<group>"; };
 		97A6C0F947C4F73F48D28C6B /* DescribeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DescribeModels.swift; sourceTree = "<group>"; };
 		A0367CDA69CEECD0500AF5E9 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
@@ -116,6 +118,7 @@
 			children = (
 				6D912E325AE055A08E829A0A /* Asker.swift */,
 				43A0735091EA8B2D491D5EF1 /* AskTools.swift */,
+				7A657B52D0E90832FD7F1D12 /* ChatStore.swift */,
 			);
 			path = Ask;
 			sourceTree = "<group>";
@@ -276,6 +279,7 @@
 				D9CB4D2918D9B977AD34E73F /* Asker.swift in Sources */,
 				BF1714D01BAA90B82077811F /* Batches.swift in Sources */,
 				4DCD5DB41CDC351FF0967A89 /* Captioner.swift in Sources */,
+				A79145C39B1D889E44C7FBD5 /* ChatStore.swift in Sources */,
 				77F1CF7D549A4FB4EC258650 /* ClaudeClient.swift in Sources */,
 				DCB96BA9829EB77A5446671A /* Database.swift in Sources */,
 				ABCB34E61A4F9E803D3417A4 /* DayView.swift in Sources */,

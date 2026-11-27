@@ -33,8 +33,13 @@ index with tools and answers with the photos inline.
    photos. The restaurant is the nearest food place on Apple Maps within 60 m (skipped for home cooking).
 3. **Ask (Claude + tools). Done.** A chat screen where Claude searches the local index by date, place and
    description, and answers with the matching photos inline. Only text (questions, descriptions, dates,
-   place names) goes to Anthropic here, never images.
+   place names) goes to Anthropic here, never images. Chats are saved on the phone (History, or Recent chats
+   on an empty chat) and can be carried on later.
 4. **Keep up.** Pick up new, edited and deleted photos each time the app opens (done as part of step 1).
+
+Everything (index, descriptions, chats) lives in the app's own storage, so rebuilding from Xcode keeps it;
+deleting the app erases it. With a free Apple ID there's no iCloud sync for the index; the API key alone
+syncs to other devices through iCloud Keychain.
 
 Known limits: Photos' People names aren't available to apps; iCloud-only photos have to be downloaded at
 small size first; iOS won't run the first pass for hours in the background. Days and times use the phone's

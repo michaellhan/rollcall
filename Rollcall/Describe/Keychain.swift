@@ -1,8 +1,9 @@
 import Foundation
 import Security
 
-/// Stores the Anthropic API key in the iOS Keychain (this device only, readable after first unlock so a
-/// describing run can keep going with the screen locked).
+/// Stores the Anthropic API key in the iOS Keychain. It's saved as synchronizable, so iCloud Keychain carries it
+/// to the owner's other devices running Rollcall (when iCloud Keychain is on); if that's refused it's kept on this
+/// device only. Readable after first unlock so a describing run can keep going with the screen locked.
 enum Keychain {
     private static let service = "com.mhan.rollcall"
     private static let account = "anthropic-api-key"
@@ -10,7 +11,8 @@ enum Keychain {
     private static var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: service,
-         kSecAttrAccount as String: account]
+         kSecAttrAccount as String: account,
+         kSecAttrSynchronizable as String: kSecAttrSynchronizableAny]  // finds synced and local copies
     }
 
     /// The saved key, else the test key built in from Secrets.xcconfig (see Config.xcconfig).
@@ -41,6 +43,10 @@ enum Keychain {
         guard let key = key?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { return true }
         var q = query
         q[kSecValueData as String] = Data(key.utf8)
+        q[kSecAttrSynchronizable as String] = true
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        if SecItemAdd(q as CFDictionary, nil) == errSecSuccess { return true }
+        q[kSecAttrSynchronizable as String] = false
         q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
     }

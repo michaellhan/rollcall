@@ -102,6 +102,23 @@ actor Database {
                 """)
             try db.setUserVersion(3)
         }
+        if try db.userVersion() < 4 {
+            try db.exec("""
+                CREATE TABLE chats(
+                    id INTEGER PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL,
+                    system TEXT,
+                    messages TEXT NOT NULL,
+                    refs TEXT NOT NULL,
+                    turns TEXT NOT NULL
+                );
+                CREATE INDEX chats_updated ON chats(updated_at);
+                """)
+            try db.setUserVersion(4)
+        }
     }
 
     // MARK: Meta
@@ -583,5 +600,52 @@ actor Database {
             try db.run("UPDATE photos SET batch_id = NULL WHERE batch_id = ?", [id])
             try db.run("UPDATE batches SET collected_at = ?, status = 'Collected' WHERE id = ?", [Date(), id])
         }
+    }
+
+    // MARK: Chats
+
+    /// Inserts the chat, or updates it when it has an id. Returns its id.
+    @discardableResult
+    func saveChat(_ chat: SavedChat) throws -> Int64 {
+        let messages = String(decoding: chat.state.messages, as: UTF8.self)
+        let refs = String(decoding: try JSONEncoder().encode(chat.state.refs), as: UTF8.self)
+        let turns = String(decoding: try JSONEncoder().encode(chat.turns), as: UTF8.self)
+        let now = Date()
+        if let id = chat.id {
+            try db.run("""
+                UPDATE chats SET title = ?, model = ?, updated_at = ?, system = ?, messages = ?, refs = ?, turns = ?
+                WHERE id = ?
+                """, [chat.title, chat.model, now, chat.state.system, messages, refs, turns, id])
+            return id
+        }
+        return try db.query("""
+            INSERT INTO chats(title, model, created_at, updated_at, system, messages, refs, turns)
+            VALUES(?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+            """, [chat.title, chat.model, now, now, chat.state.system, messages, refs, turns]) {
+            Int64($0.int(0))
+        }.first ?? 0
+    }
+
+    /// Saved chats, newest first.
+    func chats(limit: Int = 200) throws -> [ChatSummary] {
+        try db.query("""
+            SELECT id, title, updated_at, json_array_length(turns) FROM chats ORDER BY updated_at DESC LIMIT ?
+            """, [limit]) { r in
+            ChatSummary(id: Int64(r.int(0)), title: r.text(1), updatedAt: r.date(2) ?? Date(), turns: r.int(3))
+        }
+    }
+
+    func chat(id: Int64) throws -> SavedChat? {
+        try db.query("SELECT id, title, model, system, messages, refs, turns FROM chats WHERE id = ?", [id]) { r in
+            let refs = (try? JSONDecoder().decode([String: String].self, from: Data(r.text(5).utf8))) ?? [:]
+            let turns = (try? JSONDecoder().decode([SavedTurn].self, from: Data(r.text(6).utf8))) ?? []
+            return SavedChat(id: Int64(r.int(0)), title: r.text(1), model: r.text(2),
+                             state: AskerState(system: r.optionalText(3), messages: Data(r.text(4).utf8), refs: refs),
+                             turns: turns)
+        }.first
+    }
+
+    func deleteChat(id: Int64) throws {
+        try db.run("DELETE FROM chats WHERE id = ?", [id])
     }
 }

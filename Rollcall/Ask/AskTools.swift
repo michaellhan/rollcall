@@ -86,6 +86,21 @@ actor ToolRunner {
         self.db = db
     }
 
+    /// Picks up a saved conversation's refs. `photos` holds the ones still in the library; refs to deleted
+    /// photos keep their number so new refs don't reuse it.
+    init(db: Database, refs saved: [String: String], photos: [String: DayPhoto]) {
+        self.db = db
+        for (ref, id) in saved {
+            refs[id] = ref
+            if let photo = photos[id] { photosByRef[ref] = photo }
+        }
+    }
+
+    /// ref -> photo id, for saving.
+    var savedRefs: [String: String] {
+        Dictionary(uniqueKeysWithValues: refs.map { ($0.value, $0.key) })
+    }
+
     private static let timeFormat: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")

@@ -154,6 +154,22 @@ actor Asker {
             """
     }
 
+    /// Everything needed to carry on this conversation later (see `restore`).
+    func state() async -> AskerState {
+        let data = (try? JSONSerialization.data(withJSONObject: messages)) ?? Data("[]".utf8)
+        return AskerState(system: system, messages: data, refs: await tools.savedRefs)
+    }
+
+    /// Picks up a saved conversation where it left off. The saved system prompt is kept as it was, since the
+    /// conversation that follows it has to go back unchanged.
+    func restore(_ state: AskerState) async throws {
+        let parsed = (try? JSONSerialization.jsonObject(with: state.messages)) as? [[String: Any]] ?? []
+        let photos = try await db.photos(ids: Array(state.refs.values))
+        messages = parsed
+        system = parsed.isEmpty ? nil : state.system
+        tools = ToolRunner(db: db, refs: state.refs, photos: photos)
+    }
+
     func reset() {
         messages = []
         system = nil

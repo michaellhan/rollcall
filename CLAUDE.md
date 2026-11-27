@@ -15,7 +15,7 @@ no TestFlight, no server push. See README.md for the plan.
 - Run without the panel: `xcrun simctl install booted build/dd/Build/Products/Debug-iphonesimulator/Rollcall.app`,
   `xcrun simctl privacy booted grant photos com.mhan.rollcall`, `xcrun simctl launch booted com.mhan.rollcall`,
   `xcrun simctl io booted screenshot out.png`. Add `-openDay YYYY-MM-DD` to the launch to open a day screen,
-  `-openDescribe 1` for the Describe screen, `-openAsk 1` for the chat, `-ask "QUESTION"` to ask one, or
+  `-openDescribe 1` for the Describe screen, `-openAsk 1` for the chat (`-openChat ID` to open a saved one), `-ask "QUESTION"` to ask one, or
   `-search WORDS` to run a search.
 - The index lives in the app's `Library/Application Support/rollcall.sqlite`
   (`xcrun simctl get_app_container booted com.mhan.rollcall data`); inspect it with `sqlite3`.
@@ -31,14 +31,17 @@ no TestFlight, no server push. See README.md for the plan.
 - `Data/Stop.swift`: groups a day's photos into stops. `Views/`: home timeline, day screen, photo viewer.
 - `Describe/`: `ClaudeClient` (raw URLSession to the Messages API, structured JSON output, effort low,
   server-side refusal fallback on Opus/Sonnet), `Captioner` (4 requests at a time, retries 429/5xx, stops the
-  run on a bad key or rejected request), `ScreenshotReader` + `TextReader` (Vision OCR), `Keychain` (the key).
+  run on a bad key or rejected request), `ScreenshotReader` + `TextReader` (Vision OCR), `Keychain` (the key, saved
+  synchronizable so iCloud Keychain carries it to the owner's other devices; falls back to this-device-only).
   `BatchRunner` (overnight mode: Message Batches API, half price, custom_id `p<rowid>`, photos marked with
   `batch_id` until collected; batches can't send `fallbacks`). Token usage lives in the `usage` table keyed
   `<model>`, `batch/<model>` or `chat/<model>`, with cache reads/writes; prices are in `CaptionModel`.
 - `Ask/`: `Asker` (the tool loop; the conversation is append-only because thinking blocks are tied to what
   came before, and a failed turn is rolled back whole), `AskTools`/`ToolRunner` (search_photos, day_summary,
   place_visits over `Database.findPhotos`/`dayDetails`/`placeVisits`; photos get refs `p1`… that Claude
-  writes as `[[p1]]` and the app shows as thumbnails). `AskTests` drives the loop through a stub URLProtocol.
+  writes as `[[p1]]` and the app shows as thumbnails). `ChatStore` + the `chats` table (v4) save every chat after
+  each answer: the raw API messages, system prompt and refs, so `Asker.restore` can carry a chat on unchanged.
+  `AskTests` drives the loop through a stub URLProtocol. `scripts/set-test-key.sh` writes `Secrets.xcconfig`.
 - For testing, a key can be built in: the owner puts `ANTHROPIC_API_KEY = sk-ant-...` in `Secrets.xcconfig`
   (git-ignored, pulled in by `Config.xcconfig`, read through `Rollcall/Info.plist` by `Keychain.builtInKey`).
   A key saved in the app wins. Never write a real key into any file or commit it.
