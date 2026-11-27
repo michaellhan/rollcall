@@ -44,5 +44,5 @@ no TestFlight, no server push. See README.md for the plan.
   A key saved in the app wins. Never write a real key into any file or commit it.
 - The owner pastes their own API key in the app; never enter one yourself. Calls to the API can't be tested
   without it, so `ClaudeClient.parse`/`error` and the request body are unit-tested instead.
-- The model is the owner's choice (default Opus 5.5). Don't switch it to save money.
+- Models are the owner's choice: describing defaults to Haiku 5.5 (owner's call, 2026-11-27), the Ask chat to Opus 5.5. Don't change these without asking.
 - Upserts must only touch metadata columns, so later columns (captions, OCR) survive re-indexing.

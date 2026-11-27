@@ -54,7 +54,7 @@ enum CaptionModel: String, CaseIterable, Identifiable, Sendable {
     static let guessOutputPerPhoto = 450
 
     static var saved: CaptionModel {
-        get { UserDefaults.standard.string(forKey: "captionModel").flatMap(CaptionModel.init) ?? .opus }
+        get { UserDefaults.standard.string(forKey: "captionModel").flatMap(CaptionModel.init) ?? .haiku }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "captionModel") }
     }
 }
