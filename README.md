@@ -16,10 +16,11 @@ with its photos. Steps 2–4 are next.
 
 1. **Index (free, on the phone). Done.** Read every photo's date, GPS location and type (photo, video,
    screenshot, selfie) into a local database. Turn locations into place names, grouping nearby photos so
-   the geocoder isn't called once per photo; for food photos, look up the restaurant at that spot.
+   the geocoder isn't called once per photo.
    This alone answers "where was I on X".
 2. **Describe (Claude).** Send each camera photo, shrunk, to Claude for a short description and tags
-   (food, people, place type, objects). Read screenshot text on the phone with Vision instead. Runs as a
+   (food, people, place type, objects); for food photos, look up the restaurant at that spot. Read
+   screenshot text on the phone with Vision instead. Runs as a
    long first pass while the app is open and charging, then only on new photos.
 3. **Ask (Claude + tools).** A chat screen where Claude searches the local index by date, place and
    description, and answers with the matching photos inline.
