@@ -5,6 +5,7 @@ struct DescribeView: View {
     @Environment(AppModel.self) private var model
     @State private var keyField = ""
     @State private var confirmingAll = false
+    @State private var confirmingBatch = false
     @State private var recent: [(DayPhoto, String)] = []
     @State private var selected: DayPhoto?
 
@@ -62,6 +63,11 @@ struct DescribeView: View {
         } message: {
             Text("About \(dollars(estimate)) with \(model.captionModel.name), charged to your Anthropic account. Keep the app open and the phone plugged in; you can pause any time.")
         }
+        .confirmationDialog("Send overnight?", isPresented: $confirmingBatch, titleVisibility: .visible) {
+            Button("Send \(remaining.formatted()) photos") { model.submitBatches() }
+        } message: {
+            Text("About \(dollars(estimate / 2)) with \(model.captionModel.name), half the live price. Keep the app open while it uploads (about 100 KB per photo, so use Wi-Fi). Anthropic finishes within 24 hours, usually within one; open Rollcall afterwards to collect the results.")
+        }
     }
 
     private var remaining: Int { model.captionStats?.cameraRemaining ?? 0 }
@@ -102,10 +108,18 @@ struct DescribeView: View {
                 }
                 LabeledContent("Spent so far", value: dollars(model.totalSpent))
                 ForEach(model.usage.values.sorted { $0.model < $1.model }, id: \.model) { u in
-                    LabeledContent(CaptionModel(rawValue: u.model)?.name ?? u.model) {
-                        Text("\(u.requests.formatted()) photos · \(dollars(u.cost))")
+                    LabeledContent(u.label) {
+                        Text(u.kind == "chat" ? dollars(u.cost) : "\(u.requests.formatted()) photos · \(dollars(u.cost))")
                     }
                     .font(.footnote)
+                }
+                if s.foodWithLocation > 0 {
+                    LabeledContent("Food photos with a restaurant nearby") {
+                        HStack(spacing: 6) {
+                            if model.findingRestaurants { ProgressView().controlSize(.small) }
+                            Text("\(s.foodWithRestaurant.formatted()) of \(s.foodWithLocation.formatted())")
+                        }
+                    }
                 }
                 if s.cameraFailed > 0 {
                     LabeledContent("Couldn't describe", value: s.cameraFailed.formatted())
@@ -140,15 +154,48 @@ struct DescribeView: View {
                 Button("Pause") { model.pauseDescribing() }
             } else {
                 Button("Try 5 photos") { model.startDescribing(limit: 5) }
-                    .disabled(!model.hasAPIKey || remaining == 0)
-                Button("Describe all \(remaining.formatted()) photos") { confirmingAll = true }
-                    .disabled(!model.hasAPIKey || remaining == 0)
+                    .disabled(!model.hasAPIKey || remaining == 0 || model.batchWorking)
+                Button("Describe all \(remaining.formatted()) photos now") { confirmingAll = true }
+                    .disabled(!model.hasAPIKey || remaining == 0 || model.batchWorking)
             }
             if let error = model.describeError {
                 Text(error).font(.footnote).foregroundStyle(.red)
             }
         } footer: {
             Text("Newest photos go first. Screenshots are read on the phone for free instead.")
+        }
+        batchSection
+    }
+
+    @ViewBuilder private var batchSection: some View {
+        Section {
+            if let status = model.batchStatus {
+                HStack(spacing: 10) {
+                    if model.batchWorking { ProgressView() }
+                    Text(status)
+                }
+            }
+            ForEach(model.batches) { batch in
+                LabeledContent("\(batch.count.formatted()) photos, sent \(batch.createdAt.formatted(.relative(presentation: .named)))") {
+                    Text(batch.status)
+                }
+            }
+            if model.batchWorking {
+                Button("Stop") { model.cancelBatchUpload() }
+            } else {
+                Button("Send \(remaining.formatted()) photos overnight") { confirmingBatch = true }
+                    .disabled(!model.hasAPIKey || remaining == 0 || model.describing)
+                if !model.batches.isEmpty {
+                    Button("Check for results") { model.collectBatches() }
+                }
+            }
+            if let error = model.batchError {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+        } header: {
+            Text("Overnight, half price")
+        } footer: {
+            Text("Sends photos through Anthropic's batch service at 50% off. Results come back within 24 hours and are collected whenever you open the app.")
         }
     }
 }

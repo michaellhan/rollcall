@@ -15,6 +15,7 @@ struct HomeView: View {
                 if query.trimmingCharacters(in: .whitespaces).isEmpty {
                     List {
                         if model.access != .authorized { accessSection }
+                        if model.access == .authorized { askSection }
                         indexSection
                         describeSection
                         if !model.days.isEmpty {
@@ -32,7 +33,11 @@ struct HomeView: View {
             .searchable(text: $query, prompt: "Food, places, text in screenshots…")
             .navigationTitle("Rollcall")
             .navigationDestination(for: String.self) { value in
-                if value == "describe" { DescribeView() } else { DayView(day: value) }
+                switch value {
+                case "describe": DescribeView()
+                case "ask": AskView()
+                default: DayView(day: value)
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -53,6 +58,9 @@ struct HomeView: View {
             if let day = UserDefaults.standard.string(forKey: "openDay") { path = [day] }
             // `-openDescribe 1` opens the Describe screen; `-search ramen` runs a search.
             if UserDefaults.standard.bool(forKey: "openDescribe") { path = ["describe"] }
+            if UserDefaults.standard.bool(forKey: "openAsk") || UserDefaults.standard.string(forKey: "ask") != nil {
+                path = ["ask"]
+            }
             if let search = UserDefaults.standard.string(forKey: "search") { query = search }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -84,6 +92,14 @@ struct HomeView: View {
         }
     }
 
+    private var askSection: some View {
+        Section {
+            NavigationLink(value: "ask") {
+                Label("Ask about your photos", systemImage: "bubble.left.and.text.bubble.right")
+            }
+        }
+    }
+
     private var describeSection: some View {
         Section {
             NavigationLink(value: "describe") {
@@ -97,7 +113,9 @@ struct HomeView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    if model.describing, let last = model.describeProgress.lastCaption {
+                    if let status = model.batchStatus {
+                        Text(status).font(.caption).foregroundStyle(.secondary)
+                    } else if model.describing, let last = model.describeProgress.lastCaption {
                         Text(last).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     } else if !model.hasAPIKey {
                         Text("Add a Claude API key to describe photos").font(.caption).foregroundStyle(.secondary)

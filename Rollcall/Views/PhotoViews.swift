@@ -118,7 +118,8 @@ struct PhotoViewer: View {
 
     private var extraLine: String? {
         guard let details else { return nil }
-        let parts = [details.venue, details.food, details.tags].compactMap { $0?.nilIfBlank }
+        let place = details.venue ?? details.restaurant.map { "Near \($0)" }
+        let parts = [place, details.food, details.tags].compactMap { $0?.nilIfBlank }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }

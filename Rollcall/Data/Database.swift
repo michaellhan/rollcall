@@ -75,6 +75,33 @@ actor Database {
                 """)
             try db.setUserVersion(2)
         }
+        if try db.userVersion() < 3 {
+            // Nearest restaurant for food photos (MapKit), overnight batches, and cache-token accounting.
+            try db.exec("""
+                ALTER TABLE photos ADD COLUMN restaurant TEXT;
+                ALTER TABLE photos ADD COLUMN restaurant_category TEXT;
+                ALTER TABLE photos ADD COLUMN restaurant_checked_at REAL;
+                ALTER TABLE photos ADD COLUMN batch_id TEXT;
+                CREATE INDEX photos_batch ON photos(batch_id);
+                CREATE TABLE nearby(
+                    key TEXT PRIMARY KEY,
+                    name TEXT,
+                    category TEXT,
+                    checked_at REAL NOT NULL
+                );
+                CREATE TABLE batches(
+                    id TEXT PRIMARY KEY,
+                    model TEXT NOT NULL,
+                    created_at REAL NOT NULL,
+                    count INTEGER NOT NULL,
+                    status TEXT NOT NULL,
+                    collected_at REAL
+                );
+                ALTER TABLE usage ADD COLUMN cache_read_tokens INTEGER NOT NULL DEFAULT 0;
+                ALTER TABLE usage ADD COLUMN cache_write_tokens INTEGER NOT NULL DEFAULT 0;
+                """)
+            try db.setUserVersion(3)
+        }
     }
 
     // MARK: Meta
@@ -252,13 +279,15 @@ actor Database {
     /// Camera photos and videos Claude hasn't described yet, newest first.
     func photosNeedingCaptions(limit: Int, excluding: Set<String> = []) throws -> [CaptionJob] {
         try db.query("""
-            SELECT ph.id, ph.taken_at, ph.media, \(Self.placeColumns)
+            SELECT ph.id, ph.taken_at, ph.media, \(Self.placeColumns), ph.rowid
             FROM photos ph LEFT JOIN places pl ON pl.key = ph.place_key
             WHERE ph.is_screenshot = 0 AND ph.described_at IS NULL AND ph.describe_attempts < 3
+                  AND ph.batch_id IS NULL
             ORDER BY ph.taken_at DESC
             LIMIT ?
             """, [limit + excluding.count]) { r in
-            CaptionJob(id: r.text(0), takenAt: r.date(1), isVideo: r.int(2) == 2, place: Self.placeName(r, from: 3))
+            CaptionJob(id: r.text(0), takenAt: r.date(1), isVideo: r.int(2) == 2, place: Self.placeName(r, from: 3),
+                       rowid: r.int(10))
         }.filter { !excluding.contains($0.id) }.prefix(limit).map { $0 }
     }
 
@@ -272,25 +301,28 @@ actor Database {
     }
 
     /// Saves Claude's description and adds the request's tokens to the running total for that model.
-    func saveCaption(_ id: String, _ d: PhotoDescription, model: String, usage: TokenUsage) throws {
+    func saveCaption(_ id: String, _ d: PhotoDescription, model: String, usage: TokenUsage,
+                     usageKey: String? = nil) throws {
         try db.transaction {
             try db.run("""
                 UPDATE photos SET caption = ?, tags = ?, food = ?, is_food = ?, people = ?, setting = ?, venue = ?,
-                                  photo_text = ?, described_at = ?, described_by = ?, describe_error = NULL
+                                  photo_text = ?, described_at = ?, described_by = ?, describe_error = NULL,
+                                  batch_id = NULL
                 WHERE id = ?
                 """, [d.caption, d.tags.joined(separator: ", "), d.food.joined(separator: ", "), d.isFood, d.people,
                       d.setting.nilIfBlank, d.venue.nilIfBlank, d.text.nilIfBlank, Date(), model, id])
-            try addUsage(model: model, usage: usage)
+            try addUsage(key: usageKey ?? model, usage: usage)
         }
     }
 
     /// Records a photo Claude declined to describe, so it isn't sent again.
-    func saveRefusal(_ id: String, model: String, usage: TokenUsage) throws {
+    func saveRefusal(_ id: String, model: String, usage: TokenUsage, usageKey: String? = nil) throws {
         try db.transaction {
             try db.run("""
-                UPDATE photos SET described_at = ?, described_by = ?, describe_error = 'declined' WHERE id = ?
+                UPDATE photos SET described_at = ?, described_by = ?, describe_error = 'declined', batch_id = NULL
+                WHERE id = ?
                 """, [Date(), model, id])
-            try addUsage(model: model, usage: usage)
+            try addUsage(key: usageKey ?? model, usage: usage)
         }
     }
 
@@ -303,23 +335,31 @@ actor Database {
     /// A photo that couldn't be loaded or described; given up on after 3 tries.
     func markDescribeFailed(_ id: String, _ error: String) throws {
         try db.run("""
-            UPDATE photos SET describe_attempts = describe_attempts + 1, describe_error = ? WHERE id = ?
+            UPDATE photos SET describe_attempts = describe_attempts + 1, describe_error = ?, batch_id = NULL
+            WHERE id = ?
             """, [error, id])
     }
 
-    private func addUsage(model: String, usage: TokenUsage) throws {
+    /// Adds one request's tokens under `key`: a model id for live captions, "batch/<model>" or "chat/<model>".
+    func addUsage(key: String, usage: TokenUsage) throws {
         try db.run("""
-            INSERT INTO usage(model, requests, input_tokens, output_tokens) VALUES(?, 1, ?, ?)
+            INSERT INTO usage(model, requests, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens)
+            VALUES(?, 1, ?, ?, ?, ?)
             ON CONFLICT(model) DO UPDATE SET requests = requests + 1,
                 input_tokens = input_tokens + excluded.input_tokens,
-                output_tokens = output_tokens + excluded.output_tokens
-            """, [model, usage.input, usage.output])
+                output_tokens = output_tokens + excluded.output_tokens,
+                cache_read_tokens = cache_read_tokens + excluded.cache_read_tokens,
+                cache_write_tokens = cache_write_tokens + excluded.cache_write_tokens
+            """, [key, usage.input, usage.output, usage.cacheRead, usage.cacheWrite])
     }
 
     func usage() throws -> [String: ModelUsage] {
         var out: [String: ModelUsage] = [:]
-        for u in try db.query("SELECT model, requests, input_tokens, output_tokens FROM usage", [], {
-            ModelUsage(model: $0.text(0), requests: $0.int(1), inputTokens: $0.int(2), outputTokens: $0.int(3))
+        for u in try db.query("""
+            SELECT model, requests, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens FROM usage
+            """, [], {
+            ModelUsage(model: $0.text(0), requests: $0.int(1), inputTokens: $0.int(2), outputTokens: $0.int(3),
+                       cacheReadTokens: $0.int(4), cacheWriteTokens: $0.int(5))
         }) {
             out[u.model] = u
         }
@@ -331,9 +371,14 @@ actor Database {
         _ = try db.query("""
             SELECT SUM(is_screenshot = 0), SUM(is_screenshot = 0 AND described_at IS NOT NULL),
                    SUM(is_screenshot = 0 AND described_at IS NULL AND describe_attempts >= 3),
-                   SUM(is_screenshot = 1), SUM(is_screenshot = 1 AND described_at IS NOT NULL)
+                   SUM(is_screenshot = 1), SUM(is_screenshot = 1 AND described_at IS NOT NULL),
+                   SUM(is_screenshot = 0 AND described_at IS NULL AND batch_id IS NOT NULL),
+                   SUM(is_food = 1 AND lat IS NOT NULL), SUM(restaurant IS NOT NULL)
             FROM photos
             """) { r in
+            s.cameraInBatch = r.int(5)
+            s.foodWithLocation = r.int(6)
+            s.foodWithRestaurant = r.int(7)
             s.cameraTotal = r.int(0)
             s.cameraDone = r.int(1)
             s.cameraFailed = r.int(2)
@@ -345,12 +390,12 @@ actor Database {
 
     func description(of id: String) throws -> StoredDescription? {
         try db.query("""
-            SELECT caption, tags, food, venue, photo_text, ocr, described_by, describe_error
+            SELECT caption, tags, food, venue, photo_text, ocr, described_by, describe_error, restaurant
             FROM photos WHERE id = ?
             """, [id]) { r in
             StoredDescription(caption: r.optionalText(0), tags: r.optionalText(1), food: r.optionalText(2),
                               venue: r.optionalText(3), photoText: r.optionalText(4), ocr: r.optionalText(5),
-                              describedBy: r.optionalText(6), error: r.optionalText(7))
+                              describedBy: r.optionalText(6), error: r.optionalText(7), restaurant: r.optionalText(8))
         }.first
     }
 
@@ -365,31 +410,178 @@ actor Database {
         }
     }
 
-    /// Photos whose description, tags, food, text or place match every word of `query`, newest first.
-    func search(_ query: String, limit: Int = 300) throws -> [DayPhoto] {
-        let words = query.lowercased().split(whereSeparator: { $0.isWhitespace }).map(String.init)
-        guard !words.isEmpty else { return [] }
-        let haystack = """
-            LOWER(COALESCE(ph.caption, '') || ' ' || COALESCE(ph.tags, '') || ' ' || COALESCE(ph.food, '') || ' ' ||
-                  COALESCE(ph.setting, '') || ' ' || COALESCE(ph.venue, '') || ' ' || COALESCE(ph.photo_text, '') ||
-                  ' ' || COALESCE(ph.ocr, '') || ' ' || COALESCE(pl.name, '') || ' ' || COALESCE(pl.street, '') ||
-                  ' ' || COALESCE(pl.neighborhood, '') || ' ' || COALESCE(pl.city, '') || ' ' ||
-                  COALESCE(pl.region, '') || ' ' || COALESCE(pl.country, '') || ' ' || COALESCE(pl.area, ''))
-            """
-        let conditions = words.map { _ in "\(haystack) LIKE ? ESCAPE '\\'" }.joined(separator: " AND ")
-        let args: [Any?] = words.map { word in
+    private static let describedText = """
+        COALESCE(ph.caption, '') || ' ' || COALESCE(ph.tags, '') || ' ' || COALESCE(ph.food, '') || ' ' ||
+        COALESCE(ph.setting, '') || ' ' || COALESCE(ph.venue, '') || ' ' || COALESCE(ph.restaurant, '') || ' ' ||
+        COALESCE(ph.photo_text, '') || ' ' || COALESCE(ph.ocr, '')
+        """
+    private static let placeText = """
+        COALESCE(pl.name, '') || ' ' || COALESCE(pl.street, '') || ' ' || COALESCE(pl.neighborhood, '') || ' ' ||
+        COALESCE(pl.city, '') || ' ' || COALESCE(pl.region, '') || ' ' || COALESCE(pl.country, '') || ' ' ||
+        COALESCE(pl.area, '')
+        """
+
+    /// SQL and arguments requiring every word to appear (case-insensitively) in `field`.
+    private static func allWords(_ text: String?, in field: String) -> (sql: [String], args: [Any?]) {
+        let words = (text ?? "").lowercased().split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        return (words.map { _ in "LOWER(\(field)) LIKE ? ESCAPE '\\'" }, words.map { word in
             let escaped = word.replacingOccurrences(of: "\\", with: "\\\\")
                 .replacingOccurrences(of: "%", with: "\\%").replacingOccurrences(of: "_", with: "\\_")
             return "%\(escaped)%"
-        } + [limit]
+        })
+    }
+
+    /// Photos whose description, tags, food, text or place match every word of `query`, newest first.
+    func search(_ query: String, limit: Int = 300) throws -> [DayPhoto] {
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        return try findPhotos(PhotoQuery(anywhere: query), limit: limit).photos.map(\.photo)
+    }
+
+    /// The search behind both the search bar and Claude's search tool. Returns the total match count too.
+    func findPhotos(_ q: PhotoQuery, limit: Int) throws -> (total: Int, photos: [FoundPhoto]) {
+        var conditions: [String] = []
+        var args: [Any?] = []
+        for (text, field) in [(q.anywhere, "\(Self.describedText) || ' ' || \(Self.placeText)"),
+                              (q.described, Self.describedText), (q.place, Self.placeText)] {
+            let w = Self.allWords(text, in: field)
+            conditions += w.sql
+            args += w.args
+        }
+        if let from = q.from { conditions.append("ph.day >= ?"); args.append(from) }
+        if let to = q.to { conditions.append("ph.day <= ?"); args.append(to) }
+        if q.foodOnly { conditions.append("ph.is_food = 1") }
+        let whereSQL = conditions.isEmpty ? "" : "WHERE " + conditions.joined(separator: " AND ")
+        let from = "FROM photos ph LEFT JOIN places pl ON pl.key = ph.place_key \(whereSQL)"
+        let total = try db.query("SELECT COUNT(*) \(from)", args) { $0.int(0) }.first ?? 0
+        let photos = try db.query("""
+            SELECT \(Self.foundColumns) \(from)
+            ORDER BY ph.taken_at \(q.oldestFirst ? "ASC" : "DESC") LIMIT ?
+            """, args + [limit], Self.foundPhoto)
+        return (total, photos)
+    }
+
+    private static let foundColumns = """
+        ph.id, ph.taken_at, ph.lat, ph.lon, ph.place_key, ph.media, ph.is_screenshot, ph.caption, ph.food,
+        ph.venue, ph.restaurant, COALESCE(ph.ocr, ph.photo_text), \(placeColumns)
+        """
+
+    private static func foundPhoto(_ r: Row) -> FoundPhoto {
+        FoundPhoto(
+            photo: DayPhoto(id: r.text(0), takenAt: r.date(1), lat: r.optionalDouble(2), lon: r.optionalDouble(3),
+                            placeKey: r.optionalText(4), media: r.int(5), isScreenshot: r.int(6) != 0),
+            caption: r.optionalText(7), food: r.optionalText(8), venue: r.optionalText(9),
+            restaurant: r.optionalText(10), text: r.optionalText(11), place: placeName(r, from: 12))
+    }
+
+    /// Every photo on a day with its description, in time order.
+    func dayDetails(_ day: String) throws -> [FoundPhoto] {
+        try db.query("""
+            SELECT \(Self.foundColumns) FROM photos ph LEFT JOIN places pl ON pl.key = ph.place_key
+            WHERE ph.day = ? ORDER BY ph.taken_at
+            """, [day], Self.foundPhoto)
+    }
+
+    /// Days with photos at places matching every word of `place`, newest first.
+    func placeVisits(_ place: String, from: String?, to: String?, limit: Int) throws -> [PlaceVisit] {
+        let w = Self.allWords(place, in: Self.placeText)
+        guard !w.sql.isEmpty else { return [] }
+        var conditions = w.sql
+        var args = w.args
+        if let from { conditions.append("ph.day >= ?"); args.append(from) }
+        if let to { conditions.append("ph.day <= ?"); args.append(to) }
         return try db.query("""
-            SELECT ph.id, ph.taken_at, ph.lat, ph.lon, ph.place_key, ph.media, ph.is_screenshot
-            FROM photos ph LEFT JOIN places pl ON pl.key = ph.place_key
-            WHERE \(conditions)
-            ORDER BY ph.taken_at DESC LIMIT ?
-            """, args) { r in
-            DayPhoto(id: r.text(0), takenAt: r.date(1), lat: r.optionalDouble(2), lon: r.optionalDouble(3),
-                     placeKey: r.optionalText(4), media: r.int(5), isScreenshot: r.int(6) != 0)
+            SELECT ph.day, COUNT(*), MIN(ph.taken_at), MAX(ph.taken_at),
+                   GROUP_CONCAT(DISTINCT COALESCE(pl.area, pl.neighborhood, pl.street, pl.city))
+            FROM photos ph JOIN places pl ON pl.key = ph.place_key
+            WHERE \(conditions.joined(separator: " AND ")) AND ph.day IS NOT NULL
+            GROUP BY ph.day ORDER BY ph.day DESC LIMIT ?
+            """, args + [limit]) { r in
+            PlaceVisit(day: r.text(0), photos: r.int(1), first: r.date(2), last: r.date(3),
+                       places: r.optionalText(4)?.split(separator: ",").map(String.init) ?? [])
+        }
+    }
+
+    func photos(ids: [String]) throws -> [String: DayPhoto] {
+        var out: [String: DayPhoto] = [:]
+        for id in ids {
+            for p in try db.query("""
+                SELECT id, taken_at, lat, lon, place_key, media, is_screenshot FROM photos WHERE id = ?
+                """, [id], { r in
+                DayPhoto(id: r.text(0), takenAt: r.date(1), lat: r.optionalDouble(2), lon: r.optionalDouble(3),
+                         placeKey: r.optionalText(4), media: r.int(5), isScreenshot: r.int(6) != 0)
+            }) { out[p.id] = p }
+        }
+        return out
+    }
+
+    // MARK: Restaurants
+
+    /// Food photos with a location whose nearest restaurant hasn't been looked up. Skips food Claude placed at home.
+    func foodPhotosNeedingRestaurant(limit: Int) throws -> [(id: String, lat: Double, lon: Double)] {
+        try db.query("""
+            SELECT id, lat, lon FROM photos
+            WHERE is_food = 1 AND lat IS NOT NULL AND restaurant_checked_at IS NULL
+                  AND LOWER(COALESCE(setting, '')) NOT LIKE '%home%'
+            ORDER BY taken_at DESC LIMIT ?
+            """, [limit]) { ($0.text(0), $0.double(1), $0.double(2)) }
+    }
+
+    /// A cached lookup for a ~10 m cell: nil if never looked up; .some(nil) if nothing food-related is near.
+    func nearby(_ key: String) throws -> NearbyPlace?? {
+        try db.query("SELECT name, category FROM nearby WHERE key = ?", [key]) { r -> NearbyPlace? in
+            r.isNull(0) ? nil : NearbyPlace(name: r.text(0), category: r.optionalText(1))
+        }.first
+    }
+
+    func saveNearby(_ key: String, _ place: NearbyPlace?) throws {
+        try db.run("""
+            INSERT INTO nearby(key, name, category, checked_at) VALUES(?, ?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET name = excluded.name, category = excluded.category,
+                                           checked_at = excluded.checked_at
+            """, [key, place?.name, place?.category, Date()])
+    }
+
+    func setRestaurant(_ id: String, _ place: NearbyPlace?) throws {
+        try db.run("""
+            UPDATE photos SET restaurant = ?, restaurant_category = ?, restaurant_checked_at = ? WHERE id = ?
+            """, [place?.name, place?.category, Date(), id])
+    }
+
+    // MARK: Batches
+
+    /// Records a submitted batch and takes its photos out of the live queue until it's collected.
+    func saveBatch(id: String, model: String, photoIDs: [String]) throws {
+        try db.transaction {
+            try db.run("""
+                INSERT INTO batches(id, model, created_at, count, status) VALUES(?, ?, ?, ?, 'Waiting')
+                """, [id, model, Date(), photoIDs.count])
+            let statement = try db.prepare("UPDATE photos SET batch_id = ? WHERE id = ?")
+            for photo in photoIDs { try statement.run([id, photo]) }
+        }
+    }
+
+    func openBatches() throws -> [BatchInfo] {
+        try db.query("""
+            SELECT id, model, created_at, count, status FROM batches WHERE collected_at IS NULL ORDER BY created_at
+            """) { r in
+            BatchInfo(id: r.text(0), model: r.text(1), createdAt: r.date(2) ?? Date(), count: r.int(3),
+                      status: r.text(4))
+        }
+    }
+
+    func setBatchStatus(_ id: String, _ status: String) throws {
+        try db.run("UPDATE batches SET status = ? WHERE id = ?", [status, id])
+    }
+
+    func photoID(rowid: Int, batch: String) throws -> String? {
+        try db.query("SELECT id FROM photos WHERE rowid = ? AND batch_id = ?", [rowid, batch]) { $0.text(0) }.first
+    }
+
+    /// Marks a batch collected and puts any of its photos without a result back in the queue.
+    func finishBatch(_ id: String) throws {
+        try db.transaction {
+            try db.run("UPDATE photos SET batch_id = NULL WHERE batch_id = ?", [id])
+            try db.run("UPDATE batches SET collected_at = ?, status = 'Collected' WHERE id = ?", [Date(), id])
         }
     }
 }

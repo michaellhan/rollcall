@@ -35,8 +35,17 @@ enum CaptionModel: String, CaseIterable, Identifiable, Sendable {
     /// Opus and Sonnet can retry a declined request on a fallback model inside the same call; Haiku can't.
     var hasServerFallback: Bool { self != .haiku }
 
-    func cost(input: Int, output: Int) -> Double {
-        (Double(input) * inputPrice + Double(output) * outputPrice) / 1_000_000
+    /// Cache reads are billed at a fraction of the input price; 5-minute cache writes at 1.25x.
+    var cacheReadMultiplier: Double { self == .haiku ? 0.1 : 0.05 }
+
+    func cost(input: Int, output: Int, cacheRead: Int = 0, cacheWrite: Int = 0) -> Double {
+        (Double(input) * inputPrice + Double(cacheWrite) * inputPrice * 1.25
+            + Double(cacheRead) * inputPrice * cacheReadMultiplier + Double(output) * outputPrice) / 1_000_000
+    }
+
+    static var savedChat: CaptionModel {
+        get { UserDefaults.standard.string(forKey: "chatModel").flatMap(CaptionModel.init) ?? .opus }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "chatModel") }
     }
 
     /// Rough tokens per photo before any have been measured: a ~768 px image (~600 tokens) plus the prompt
@@ -56,6 +65,7 @@ struct CaptionJob: Sendable, Equatable {
     var takenAt: Date?
     var isVideo: Bool
     var place: PlaceName?
+    var rowid: Int = 0  // batch requests use "p<rowid>" as custom_id (asset ids contain "/")
 
     /// The date and place line sent with the image.
     var context: String {
@@ -114,15 +124,51 @@ struct PhotoDescription: Codable, Sendable, Equatable {
 struct TokenUsage: Sendable, Equatable {
     var input: Int
     var output: Int
+    var cacheRead = 0
+    var cacheWrite = 0
+
+    init(input: Int, output: Int, cacheRead: Int = 0, cacheWrite: Int = 0) {
+        self.input = input
+        self.output = output
+        self.cacheRead = cacheRead
+        self.cacheWrite = cacheWrite
+    }
+
+    /// The `usage` object of a Messages API response.
+    init(json: [String: Any]?) {
+        self.init(input: json?["input_tokens"] as? Int ?? 0, output: json?["output_tokens"] as? Int ?? 0,
+                  cacheRead: json?["cache_read_input_tokens"] as? Int ?? 0,
+                  cacheWrite: json?["cache_creation_input_tokens"] as? Int ?? 0)
+    }
 }
 
+/// Running token totals under one key: "<model>" (live captions), "batch/<model>" or "chat/<model>".
 struct ModelUsage: Sendable, Equatable {
     var model: String
     var requests: Int
     var inputTokens: Int
     var outputTokens: Int
+    var cacheReadTokens = 0
+    var cacheWriteTokens = 0
 
-    var cost: Double { CaptionModel(rawValue: model)?.cost(input: inputTokens, output: outputTokens) ?? 0 }
+    var kind: String? { model.contains("/") ? String(model.split(separator: "/")[0]) : nil }
+    var captionModel: CaptionModel? { CaptionModel(rawValue: String(model.split(separator: "/").last ?? "")) }
+
+    var cost: Double {
+        guard let m = captionModel else { return 0 }
+        let full = m.cost(input: inputTokens, output: outputTokens, cacheRead: cacheReadTokens,
+                          cacheWrite: cacheWriteTokens)
+        return kind == "batch" ? full / 2 : full  // the Batches API is half price
+    }
+
+    var label: String {
+        let name = captionModel?.name ?? model
+        switch kind {
+        case "batch": return "\(name), batch"
+        case "chat": return "\(name), questions"
+        default: return name
+        }
+    }
 }
 
 struct CaptionStats: Sendable, Equatable {
@@ -131,8 +177,11 @@ struct CaptionStats: Sendable, Equatable {
     var cameraFailed = 0
     var screenshotTotal = 0
     var screenshotDone = 0
+    var cameraInBatch = 0
+    var foodWithLocation = 0
+    var foodWithRestaurant = 0
 
-    var cameraRemaining: Int { max(cameraTotal - cameraDone - cameraFailed, 0) }
+    var cameraRemaining: Int { max(cameraTotal - cameraDone - cameraFailed - cameraInBatch, 0) }
 }
 
 struct StoredDescription: Sendable, Equatable {
@@ -144,6 +193,7 @@ struct StoredDescription: Sendable, Equatable {
     var ocr: String?
     var describedBy: String?
     var error: String?
+    var restaurant: String?
 }
 
 extension String {

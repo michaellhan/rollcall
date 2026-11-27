@@ -26,6 +26,20 @@ final class AppModel {
     var describeWaiting: String?
     var describeError: String?
     var readingScreenshots = false
+    var findingRestaurants = false
+
+    // Overnight batches
+    var batches: [BatchInfo] = []
+    var batchStatus: String?  // while preparing, uploading or collecting
+    var batchError: String?
+    var batchWorking: Bool { batchTask != nil }
+
+    // Ask
+    var chatModel = CaptionModel.savedChat {
+        didSet { CaptionModel.savedChat = chatModel }
+    }
+    var chat: [ChatTurn] = []
+    var asking: Bool { askTask != nil }
 
     let db: Database?
     private let indexer: Indexer?
@@ -36,6 +50,12 @@ final class AppModel {
     private var describeTask: Task<Void, Never>?
     private var screenshotTask: Task<Void, Never>?
     private var resumeDescribingOnActive = false
+    private let restaurantFinder: RestaurantFinder?
+    private var restaurantTask: Task<Void, Never>?
+    private let batchRunner: BatchRunner?
+    private var batchTask: Task<Void, Never>?
+    private let asker: Asker?
+    private var askTask: Task<Void, Never>?
 
     init() {
         do {
@@ -45,12 +65,18 @@ final class AppModel {
             namer = PlaceNamer(db: db)
             captioner = Captioner(db: db)
             screenshotReader = ScreenshotReader(db: db)
+            restaurantFinder = RestaurantFinder(db: db)
+            batchRunner = BatchRunner(db: db)
+            asker = Asker(db: db)
         } catch {
             db = nil
             indexer = nil
             namer = nil
             captioner = nil
             screenshotReader = nil
+            restaurantFinder = nil
+            batchRunner = nil
+            asker = nil
             lastError = "Couldn't open the index: \(error)"
         }
     }
@@ -80,6 +106,8 @@ final class AppModel {
             await reload()
             startNaming()
             startReadingScreenshots()
+            startFindingRestaurants()
+            if !batches.isEmpty { collectBatches() }
         } catch {
             lastError = "Indexing failed: \(error)"
         }
@@ -105,6 +133,7 @@ final class AppModel {
             places = try await db.allPlaces()
             captionStats = try await db.captionStats()
             usage = try await db.usage()
+            batches = try await db.openBatches()
         } catch {
             lastError = "Couldn't read the index: \(error)"
         }
@@ -127,7 +156,7 @@ final class AppModel {
 
     /// Starts sending photos to Claude. `limit` describes just that many (the "try a few" button).
     func startDescribing(limit: Int? = nil) {
-        guard describeTask == nil, let captioner, let key = Keychain.apiKey() else { return }
+        guard describeTask == nil, batchTask == nil, let captioner, let key = Keychain.apiKey() else { return }
         describing = true
         describeError = nil
         describeWaiting = nil
@@ -160,7 +189,10 @@ final class AppModel {
         describeWaiting = nil
         describeTask = nil
         UIApplication.shared.isIdleTimerDisabled = false
-        Task { await reload() }
+        Task {
+            await reload()
+            startFindingRestaurants()
+        }
     }
 
     /// iOS suspends the app soon after it leaves the screen, so pause and pick up again on return.
@@ -191,13 +223,139 @@ final class AppModel {
         }
     }
 
-    /// Average cost of one photo with `model`: measured once a few have been described, else a guess.
+    /// Average cost of one live photo with `model`: measured once a few have been described, else a guess.
     func costPerPhoto(_ model: CaptionModel) -> (cost: Double, measured: Bool) {
         if let u = usage[model.rawValue], u.requests >= 3 {
             return (u.cost / Double(u.requests), true)
+        }
+        if let u = usage["batch/\(model.rawValue)"], u.requests >= 3 {
+            return (u.cost * 2 / Double(u.requests), true)  // batch prices are half
         }
         return (model.cost(input: CaptionModel.guessInputPerPhoto, output: CaptionModel.guessOutputPerPhoto), false)
     }
 
     var totalSpent: Double { usage.values.reduce(0) { $0 + $1.cost } }
+
+    // MARK: Restaurants
+
+    private func startFindingRestaurants() {
+        guard restaurantTask == nil, let restaurantFinder else { return }
+        findingRestaurants = true
+        restaurantTask = Task { [weak self] in
+            await restaurantFinder.run { Task { await self?.reload() } }
+            self?.findingRestaurants = false
+            self?.restaurantTask = nil
+        }
+    }
+
+    // MARK: Overnight batches
+
+    /// Prepares and uploads every remaining photo as half-price batches. The app must stay open until
+    /// the upload finishes; results are collected the next time it opens.
+    func submitBatches(limit: Int? = nil) {
+        guard batchTask == nil, !describing, let batchRunner, let key = Keychain.apiKey() else { return }
+        batchError = nil
+        UIApplication.shared.isIdleTimerDisabled = true
+        let model = captionModel
+        batchTask = Task { [weak self] in
+            do {
+                let sent = try await batchRunner.submit(client: ClaudeClient(apiKey: key), model: model, limit: limit) {
+                    self?.batchStatus = $0
+                }
+                self?.batchStatus = sent == 0 ? nil : "Sent \(sent.formatted()) photos"
+            } catch is CancellationError {
+                self?.batchStatus = nil
+            } catch {
+                self?.batchError = "\(error)"
+            }
+            self?.finishBatchTask()
+        }
+    }
+
+    /// Checks open batches and saves the results of finished ones.
+    func collectBatches() {
+        guard batchTask == nil, let batchRunner, let key = Keychain.apiKey() else { return }
+        batchError = nil
+        batchTask = Task { [weak self] in
+            do {
+                let described = try await batchRunner.collect(client: ClaudeClient(apiKey: key)) {
+                    self?.batchStatus = $0
+                }
+                self?.batchStatus = described > 0 ? "Saved \(described.formatted()) descriptions" : nil
+            } catch is CancellationError {
+            } catch {
+                self?.batchError = "\(error)"
+            }
+            self?.finishBatchTask()
+            self?.startFindingRestaurants()
+        }
+    }
+
+    func cancelBatchUpload() {
+        batchTask?.cancel()
+    }
+
+    private func finishBatchTask() {
+        batchTask = nil
+        UIApplication.shared.isIdleTimerDisabled = describing
+        Task { await reload() }
+    }
+
+    // MARK: Ask
+
+    func ask(_ question: String) {
+        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty, askTask == nil, let asker, let key = Keychain.apiKey() else { return }
+        let turn = ChatTurn(question: question)
+        chat.append(turn)
+        let model = chatModel
+        askTask = Task { [weak self] in
+            do {
+                let answer = try await asker.ask(question, client: ClaudeClient(apiKey: key), model: model) { status in
+                    self?.updateTurn(turn.id) { $0.status = status }
+                }
+                self?.updateTurn(turn.id) {
+                    $0.answer = answer
+                    $0.status = nil
+                }
+            } catch is CancellationError {
+                self?.updateTurn(turn.id) {
+                    $0.error = "Stopped."
+                    $0.status = nil
+                }
+            } catch {
+                self?.updateTurn(turn.id) {
+                    $0.error = "\(error)"
+                    $0.status = nil
+                }
+            }
+            self?.askTask = nil
+            Task { await self?.reload() }
+        }
+    }
+
+    func stopAsking() {
+        askTask?.cancel()
+    }
+
+    func newChat() {
+        guard askTask == nil else { return }
+        chat = []
+        Task { await asker?.reset() }
+    }
+
+    private func updateTurn(_ id: UUID, _ change: (inout ChatTurn) -> Void) {
+        guard let i = chat.firstIndex(where: { $0.id == id }) else { return }
+        change(&chat[i])
+    }
+
+    var chatCost: Double { chat.compactMap(\.answer?.cost).reduce(0, +) }
+}
+
+struct ChatTurn: Identifiable, Equatable {
+    let id = UUID()
+    var question: String
+    var answer: AskAnswer?
+    var status: String?
+    var error: String?
 }

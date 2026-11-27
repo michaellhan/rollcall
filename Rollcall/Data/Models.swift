@@ -118,3 +118,33 @@ enum PlaceGrid {
         return (String(format: "%.3f,%.3f", la, lo), la, lo)
     }
 }
+
+/// What to look for in the index. Words must all appear; nil fields don't filter.
+struct PhotoQuery: Sendable, Equatable {
+    var anywhere: String?   // description, food, text or place
+    var described: String?  // description, food and text only
+    var place: String?      // place names only
+    var from: String?       // DayKey, inclusive
+    var to: String?
+    var foodOnly = false
+    var oldestFirst = false
+}
+
+/// A photo with its description, as search and Claude's tools see it.
+struct FoundPhoto: Sendable, Equatable {
+    var photo: DayPhoto
+    var caption: String?
+    var food: String?
+    var venue: String?
+    var restaurant: String?
+    var text: String?
+    var place: PlaceName?
+}
+
+struct PlaceVisit: Sendable, Equatable {
+    var day: String
+    var photos: Int
+    var first: Date?
+    var last: Date?
+    var places: [String]
+}

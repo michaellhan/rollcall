@@ -96,7 +96,7 @@ final class DescribeTests: XCTestCase {
 
         let stats = try await db.captionStats()
         XCTAssertEqual(stats, CaptionStats(cameraTotal: 2, cameraDone: 2, cameraFailed: 0, screenshotTotal: 1,
-                                           screenshotDone: 1))
+                                           screenshotDone: 1, foodWithLocation: 1))
         let recent = try await db.recentCaptions(limit: 5)
         XCTAssertEqual(recent.map(\.0.id), ["beach", "ramen"])
     }

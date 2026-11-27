@@ -12,11 +12,13 @@ Step 1 works: the app indexes every photo's date, place and type into an on-devi
 places, and shows a timeline of days. Each day opens to a map of where you went and your stops in order, each
 with its photos.
 
-Step 2 has started: with your own Anthropic API key pasted into the app (Descriptions → Describe photos),
-it sends each camera photo, shrunk to 768 px, to Claude for a caption, tags, food, setting, venue and
-visible text, and shows what it has spent and what the rest will cost. Screenshots are read on the phone with
-Vision for free. Search (pull down on the home screen) matches descriptions, food, screenshot text and place
-names. Restaurant lookup and step 3 are next.
+Steps 2 and 3 are built. With your own Anthropic API key pasted into the app (Descriptions → Describe
+photos), it sends each camera photo, shrunk to 768 px, to Claude for a caption, tags, food, setting, venue
+and visible text, either live or overnight through Anthropic's batch service at half price, and shows what
+it has spent and what the rest will cost. Screenshots are read on the phone with Vision for free. Food photos
+get the nearest restaurant from Apple Maps. Search (top of the home screen) matches descriptions, food,
+restaurants, screenshot text and place names, and **Ask about your photos** is a chat where Claude searches the
+index with tools and answers with the photos inline.
 
 ## Plan
 
@@ -24,12 +26,14 @@ names. Restaurant lookup and step 3 are next.
    screenshot, selfie) into a local database. Turn locations into place names, grouping nearby photos so
    the geocoder isn't called once per photo.
    This alone answers "where was I on X".
-2. **Describe (Claude). Captions and screenshot text done; restaurant lookup next.** Send each camera photo, shrunk, to Claude for a short description and tags
+2. **Describe (Claude). Done.** Send each camera photo, shrunk, to Claude for a short description and tags
    (food, people, place type, objects); for food photos, look up the restaurant at that spot. Read
    screenshot text on the phone with Vision instead. Runs as a
-   long first pass while the app is open and charging, then only on new photos.
-3. **Ask (Claude + tools).** A chat screen where Claude searches the local index by date, place and
-   description, and answers with the matching photos inline.
+   long first pass while the app is open and charging, or overnight as half-price batches, then only on new
+   photos. The restaurant is the nearest food place on Apple Maps within 60 m (skipped for home cooking).
+3. **Ask (Claude + tools). Done.** A chat screen where Claude searches the local index by date, place and
+   description, and answers with the matching photos inline. Only text (questions, descriptions, dates,
+   place names) goes to Anthropic here, never images.
 4. **Keep up.** Pick up new, edited and deleted photos each time the app opens (done as part of step 1).
 
 Known limits: Photos' People names aren't available to apps; iCloud-only photos have to be downloaded at

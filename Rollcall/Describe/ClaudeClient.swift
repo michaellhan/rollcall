@@ -27,11 +27,11 @@ enum CaptionAnswer: Sendable, Equatable {
     case declined(model: String, usage: TokenUsage)
 }
 
-/// The Messages API over plain URLSession (there's no official Swift SDK).
+/// The Claude API over plain URLSession (there's no official Swift SDK).
 struct ClaudeClient: Sendable {
     let apiKey: String
     var session: URLSession = .shared
-    var endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
+    var base = URL(string: "https://api.anthropic.com/v1/")!
 
     static let system = """
         You describe photos from one person's camera roll so they can find them later by asking things like \
@@ -40,7 +40,8 @@ struct ClaudeClient: Sendable {
         person is. Use the date and place you're given as context, but describe only what the photo shows.
         """
 
-    func requestBody(jpeg: Data, job: CaptionJob, model: CaptionModel) -> [String: Any] {
+    /// The Messages request for one photo. `forBatch` leaves out `fallbacks`, which the Batches API rejects.
+    func requestBody(jpeg: Data, job: CaptionJob, model: CaptionModel, forBatch: Bool = false) -> [String: Any] {
         var body: [String: Any] = [
             "model": model.rawValue,
             "max_tokens": 2048,
@@ -58,29 +59,49 @@ struct ClaudeClient: Sendable {
                 "format": ["type": "json_schema", "schema": PhotoDescription.schema],
             ],
         ]
-        if model.hasServerFallback {
-            body["fallbacks"] = "default"
-        } else {
+        if !model.hasServerFallback {
             body["thinking"] = ["type": "disabled"]  // Haiku: a caption doesn't need thinking
+        } else if !forBatch {
+            body["fallbacks"] = "default"
         }
         return body
     }
 
     func describe(jpeg: Data, job: CaptionJob, model: CaptionModel) async throws -> CaptionAnswer {
-        var request = URLRequest(url: endpoint, timeoutInterval: 120)
-        request.httpMethod = "POST"
+        let data = try await messages(requestBody(jpeg: jpeg, job: job, model: model))
+        return try Self.parse(data, requested: model)
+    }
+
+    /// POST /v1/messages. Sends the fallback beta header when the body asks for fallbacks.
+    func messages(_ body: [String: Any]) async throws -> Data {
+        var request = makeRequest("messages", method: "POST")
+        if body["fallbacks"] != nil {
+            request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return try await send(request)
+    }
+
+    func makeRequest(_ path: String, method: String = "GET", timeout: TimeInterval = 120) -> URLRequest {
+        let url = path.hasPrefix("https://") ? URL(string: path)! : base.appendingPathComponent(path)
+        var request = URLRequest(url: url, timeoutInterval: timeout)
+        request.httpMethod = method
         request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
         request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
         request.setValue("application/json", forHTTPHeaderField: "content-type")
-        if model.hasServerFallback {
-            request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
-        }
-        request.httpBody = try JSONSerialization.data(withJSONObject: requestBody(jpeg: jpeg, job: job, model: model))
+        return request
+    }
 
+    /// Sends a request (or uploads `file` as its body) and returns the body of a 200, else a ClaudeError.
+    func send(_ request: URLRequest, uploading file: URL? = nil) async throws -> Data {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
+            if let file {
+                (data, response) = try await session.upload(for: request, fromFile: file)
+            } else {
+                (data, response) = try await session.data(for: request)
+            }
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as URLError where error.code == .cancelled {
@@ -88,13 +109,12 @@ struct ClaudeClient: Sendable {
         } catch {
             throw ClaudeError.transient("Network: \(error.localizedDescription)", retryAfter: nil)
         }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else {
-            let retryAfter = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "retry-after")
-                .flatMap(TimeInterval.init)
-            throw Self.error(status: status, body: data, retryAfter: retryAfter)
+        let http = response as? HTTPURLResponse
+        guard http?.statusCode == 200 else {
+            let retryAfter = http?.value(forHTTPHeaderField: "retry-after").flatMap(TimeInterval.init)
+            throw Self.error(status: http?.statusCode ?? 0, body: data, retryAfter: retryAfter)
         }
-        return try Self.parse(data, requested: model)
+        return data
     }
 
     static func error(status: Int, body: Data, retryAfter: TimeInterval?) -> ClaudeError {
@@ -116,9 +136,7 @@ struct ClaudeClient: Sendable {
         // Usage is booked under the model we asked for. A rare refusal rescued by the fallback model is
         // billed at that model's rates, which are close enough for a running estimate.
         let model = requested.rawValue
-        let usageJSON = json["usage"] as? [String: Any]
-        let usage = TokenUsage(input: usageJSON?["input_tokens"] as? Int ?? 0,
-                               output: usageJSON?["output_tokens"] as? Int ?? 0)
+        let usage = TokenUsage(json: json["usage"] as? [String: Any])
         let stop = json["stop_reason"] as? String
         if stop == "refusal" { return .declined(model: model, usage: usage) }
         if stop == "max_tokens" { throw ClaudeError.badAnswer("ran out of tokens") }
