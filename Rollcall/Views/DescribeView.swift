@@ -11,29 +11,8 @@ struct DescribeView: View {
     @State private var selected: DayPhoto?
 
     var body: some View {
-        @Bindable var model = model
         Form {
             keySection
-            Section {
-                Picker("Model", selection: $model.captionModel) {
-                    ForEach(CaptionModel.allCases) { m in
-                        VStack(alignment: .leading) {
-                            Text(m.name)
-                            Text("\(dollars(model.costPerPhoto(m).cost * 1000)) per 1,000 photos")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .tag(m)
-                    }
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-                .disabled(model.describing)
-            } header: {
-                Text("Model")
-            } footer: {
-                Text("Per-photo prices are estimates until a few photos are described with that model; then they use what was actually spent. Photos are shrunk to 768 pixels before sending.")
-            }
             progressSection
             actionSection
             if !recent.isEmpty {
