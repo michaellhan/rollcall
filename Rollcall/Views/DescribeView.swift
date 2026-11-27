@@ -76,9 +76,13 @@ struct DescribeView: View {
     @ViewBuilder private var keySection: some View {
         Section {
             if model.hasAPIKey {
-                LabeledContent("Anthropic API key", value: "Saved")
-                Button("Remove key", role: .destructive) { model.saveAPIKey(nil) }
-                    .disabled(model.describing)
+                if Keychain.savedKey() != nil {
+                    LabeledContent("Anthropic API key", value: "Saved")
+                    Button("Remove key", role: .destructive) { model.saveAPIKey(nil) }
+                        .disabled(model.describing)
+                } else {
+                    LabeledContent("Anthropic API key", value: "Built in for testing")
+                }
             } else {
                 SecureField("Paste your API key", text: $keyField)
                     .textInputAutocapitalization(.never)

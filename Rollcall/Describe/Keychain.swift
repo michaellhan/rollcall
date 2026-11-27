@@ -13,7 +13,18 @@ enum Keychain {
          kSecAttrAccount as String: account]
     }
 
+    /// The saved key, else the test key built in from Secrets.xcconfig (see Config.xcconfig).
     static func apiKey() -> String? {
+        savedKey() ?? builtInKey
+    }
+
+    static var builtInKey: String? {
+        guard let key = (Bundle.main.object(forInfoDictionaryKey: "AnthropicAPIKey") as? String)?
+            .trimmingCharacters(in: .whitespaces), key.hasPrefix("sk-") else { return nil }
+        return key
+    }
+
+    static func savedKey() -> String? {
         var q = query
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne

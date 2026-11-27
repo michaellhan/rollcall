@@ -1,0 +1,4 @@
+// Build settings for the Rollcall target. Secrets.xcconfig (git-ignored, optional) can set
+// ANTHROPIC_API_KEY = sk-ant-... to build a default key into the app for testing.
+ANTHROPIC_API_KEY =
+#include? "Secrets.xcconfig"

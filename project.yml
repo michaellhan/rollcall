@@ -8,9 +8,15 @@ targets:
   Rollcall:
     type: application
     platform: iOS
-    sources: [Rollcall]
+    sources:
+      - path: Rollcall
+        excludes: [Info.plist]
+    configFiles:
+      Debug: Config.xcconfig
+      Release: Config.xcconfig
     settings:
       base:
+        INFOPLIST_FILE: Rollcall/Info.plist  # merged with the generated keys; carries the built-in test key
         PRODUCT_BUNDLE_IDENTIFIER: com.mhan.rollcall
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: 1

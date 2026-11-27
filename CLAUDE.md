@@ -39,6 +39,9 @@ no TestFlight, no server push. See README.md for the plan.
   came before, and a failed turn is rolled back whole), `AskTools`/`ToolRunner` (search_photos, day_summary,
   place_visits over `Database.findPhotos`/`dayDetails`/`placeVisits`; photos get refs `p1`… that Claude
   writes as `[[p1]]` and the app shows as thumbnails). `AskTests` drives the loop through a stub URLProtocol.
+- For testing, a key can be built in: the owner puts `ANTHROPIC_API_KEY = sk-ant-...` in `Secrets.xcconfig`
+  (git-ignored, pulled in by `Config.xcconfig`, read through `Rollcall/Info.plist` by `Keychain.builtInKey`).
+  A key saved in the app wins. Never write a real key into any file or commit it.
 - The owner pastes their own API key in the app; never enter one yourself. Calls to the API can't be tested
   without it, so `ClaudeClient.parse`/`error` and the request body are unit-tested instead.
 - The model is the owner's choice (default Opus 5.5). Don't switch it to save money.

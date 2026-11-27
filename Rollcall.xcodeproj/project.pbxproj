@@ -58,6 +58,7 @@
 		43A0735091EA8B2D491D5EF1 /* AskTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskTools.swift; sourceTree = "<group>"; };
 		471C1DACC315F7C6F8C46423 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
 		4A483887668DB43901E27072 /* IndexTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IndexTests.swift; sourceTree = "<group>"; };
+		5A1997A8810C91B5E8EFA09A /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		5BF998A67E39120DA47F3F09 /* Indexer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Indexer.swift; sourceTree = "<group>"; };
 		6B845F11F5336E20D3D34946 /* Database.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Database.swift; sourceTree = "<group>"; };
 		6D912E325AE055A08E829A0A /* Asker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Asker.swift; sourceTree = "<group>"; };
@@ -77,6 +78,15 @@
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
+		384847BDD1A2CFF78CCED228 /* rollcall */ = {
+			isa = PBXGroup;
+			children = (
+				5A1997A8810C91B5E8EFA09A /* Config.xcconfig */,
+			);
+			name = rollcall;
+			path = .;
+			sourceTree = "<group>";
+		};
 		3948980E8A13F6ED0B64A67E /* Describe */ = {
 			isa = PBXGroup;
 			children = (
@@ -170,6 +180,7 @@
 			isa = PBXGroup;
 			children = (
 				7FD5917C5E9498F4561BBF13 /* Rollcall */,
+				384847BDD1A2CFF78CCED228 /* rollcall */,
 				71141D91BCC6F30E58DEFE06 /* RollcallTests */,
 				AA2453911ED039C5DCC86B06 /* Products */,
 			);
@@ -298,11 +309,13 @@
 /* Begin XCBuildConfiguration section */
 		21D55A301D6BC90F2000356F /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A1997A8810C91B5E8EFA09A /* Config.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Rollcall/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Rollcall;
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Rollcall reads your whole photo library (dates, places and what's in each photo) so you can ask questions about it.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -458,11 +471,13 @@
 		};
 		A97AA230F9B715B7EE4189BB /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A1997A8810C91B5E8EFA09A /* Config.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Rollcall/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Rollcall;
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Rollcall reads your whole photo library (dates, places and what's in each photo) so you can ask questions about it.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
