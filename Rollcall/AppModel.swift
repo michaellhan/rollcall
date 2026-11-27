@@ -21,6 +21,8 @@ final class AppModel {
         didSet { CaptionModel.saved = captionModel }
     }
     var hasAPIKey = Keychain.apiKey() != nil
+    /// True when the key came from the app (pasted or typed), not the built-in test key.
+    var hasSavedKey = Keychain.savedKey() != nil
     var describing = false
     var describeProgress = DescribeProgress()
     var describeWaiting: String?
@@ -151,6 +153,7 @@ final class AppModel {
     func saveAPIKey(_ key: String?) {
         Keychain.setAPIKey(key)
         hasAPIKey = Keychain.apiKey() != nil
+        hasSavedKey = Keychain.savedKey() != nil
         if hasAPIKey { describeError = nil }
     }
 

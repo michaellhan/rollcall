@@ -4,6 +4,7 @@ import SwiftUI
 struct DescribeView: View {
     @Environment(AppModel.self) private var model
     @State private var keyField = ""
+    @State private var pasteError: String?
     @State private var confirmingAll = false
     @State private var confirmingBatch = false
     @State private var recent: [(DayPhoto, String)] = []
@@ -76,14 +77,16 @@ struct DescribeView: View {
     @ViewBuilder private var keySection: some View {
         Section {
             if model.hasAPIKey {
-                if Keychain.savedKey() != nil {
+                if model.hasSavedKey {
                     LabeledContent("Anthropic API key", value: "Saved")
                     Button("Remove key", role: .destructive) { model.saveAPIKey(nil) }
                         .disabled(model.describing)
                 } else {
                     LabeledContent("Anthropic API key", value: "Built in for testing")
+                    pasteKeyButton
                 }
             } else {
+                pasteKeyButton
                 SecureField("Paste your API key", text: $keyField)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -96,8 +99,29 @@ struct DescribeView: View {
         } header: {
             Text("Claude")
         } footer: {
-            Text("Create a key at console.anthropic.com. It's kept in this phone's Keychain and only sent to Anthropic.")
+            VStack(alignment: .leading, spacing: 4) {
+                if let pasteError { Text(pasteError).foregroundStyle(.red) }
+                Text("Copy your key from console.anthropic.com, then tap Paste. It's kept in this phone's Keychain and only sent to Anthropic.")
+            }
         }
+    }
+
+    /// Saves the key on the clipboard in one tap. PasteButton reads the clipboard
+    /// without iOS's "Allow Paste" prompt, because the tap itself is the permission.
+    private var pasteKeyButton: some View {
+        PasteButton(payloadType: String.self) { strings in
+            let key = (strings.first ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            Task { @MainActor in
+                if key.hasPrefix("sk-ant-") && !key.contains(where: \.isWhitespace) {
+                    model.saveAPIKey(key)
+                    pasteError = nil
+                } else {
+                    pasteError = "The clipboard doesn't hold an Anthropic key (they start with sk-ant-)."
+                }
+            }
+        }
+        .labelStyle(.titleAndIcon)
+        .disabled(model.describing)
     }
 
     @ViewBuilder private var progressSection: some View {
