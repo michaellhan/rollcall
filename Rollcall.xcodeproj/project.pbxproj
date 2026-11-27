@@ -7,18 +7,22 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		04CBD134FB76A375EC960F62 /* PlacesViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6C4282EC9C0C599D457CB30 /* PlacesViews.swift */; };
 		1B358CF7F58E978E6F154910 /* TextReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1977DF66D4EBFC213C234AA9 /* TextReader.swift */; };
 		4906C4812355F93487722D73 /* Stop.swift in Sources */ = {isa = PBXBuildFile; fileRef = C72BF8C5C031FDD0A3132B74 /* Stop.swift */; };
 		4B4D3F4E7932B0C613F228B4 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED250786CB1775D01947D255 /* AppModel.swift */; };
 		4DCD5DB41CDC351FF0967A89 /* Captioner.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC619FC23F80A4A43B6BBFBC /* Captioner.swift */; };
 		55A44494F32AD1A6AB45859A /* RestaurantFinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D5BAE09350D3D93A7A83186 /* RestaurantFinder.swift */; };
-		5CEEA2BE7BB45DEDAB5C3793 /* DescribeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBC4AF22D18486E65BF74CE2 /* DescribeView.swift */; };
+		58E183472457DDD83127B45E /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96D77CEFE9459E0EEDFC2E10 /* RootView.swift */; };
+		5D8D3A6798ABD7738AF579F8 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B2A5A9D2D82E7EBC8D2B34 /* Theme.swift */; };
 		5F6CEF91DE3117715065CF18 /* AskTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43A0735091EA8B2D491D5EF1 /* AskTools.swift */; };
 		640B1169D4A78610D47025C1 /* IndexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A483887668DB43901E27072 /* IndexTests.swift */; };
+		73DD8FF3FAC2C463D56E1959 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2914CAC52BA5D00E553C7896 /* Assets.xcassets */; };
 		77F1CF7D549A4FB4EC258650 /* ClaudeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D3A8C37B5505F04E91CB6CD /* ClaudeClient.swift */; };
 		86C9DC301EE4973E421441C5 /* SearchResults.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3AAD33DC0DFEA4D31F456EF /* SearchResults.swift */; };
 		89AABC0BBD0D16457CBA689E /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0367CDA69CEECD0500AF5E9 /* Models.swift */; };
 		94CF4EA9980AAD6B36DB0A17 /* PlaceNamer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B31FD32D65E095D01727652 /* PlaceNamer.swift */; };
+		991F11D3B27A5315FB7640FF /* DeveloperView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC47EDDA47BF40905B608015 /* DeveloperView.swift */; };
 		A79145C39B1D889E44C7FBD5 /* ChatStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A657B52D0E90832FD7F1D12 /* ChatStore.swift */; };
 		A7E7CB011E40F98B2F677FEC /* SQLite.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3937582F0FFBD6B5E459500E /* SQLite.swift */; };
 		ABCB34E61A4F9E803D3417A4 /* DayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FEE5FAA5282AC4B5B27A285 /* DayView.swift */; };
@@ -27,10 +31,12 @@
 		C71EBCB699E646142CA8E888 /* DescribeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97A6C0F947C4F73F48D28C6B /* DescribeModels.swift */; };
 		D126213C1C89E3BCA52DD9F6 /* Indexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BF998A67E39120DA47F3F09 /* Indexer.swift */; };
 		D2505BED6A13E0F7A8781685 /* AskTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5F739A9B71FD64C17D62DDD /* AskTests.swift */; };
+		D5E1F5948340FAAC94A61911 /* Memories.swift in Sources */ = {isa = PBXBuildFile; fileRef = F22AF5957FD6A837C5BD8CF3 /* Memories.swift */; };
 		D9CB4D2918D9B977AD34E73F /* Asker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D912E325AE055A08E829A0A /* Asker.swift */; };
 		DCB4B992037C4843FBEE4445 /* PhotoViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73A6E70931D9E430DA1F67D /* PhotoViews.swift */; };
 		DCB96BA9829EB77A5446671A /* Database.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B845F11F5336E20D3D34946 /* Database.swift */; };
 		E41E952C08A9AE91E0F4DD42 /* RollcallApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12E4C0E5858140838F20315D /* RollcallApp.swift */; };
+		EB2B84B03B63419FD6C8C71F /* StoryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB9A6EA427A7401FEA499330 /* StoryViews.swift */; };
 		EC83400F56B95481D65F474F /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 471C1DACC315F7C6F8C46423 /* Keychain.swift */; };
 		FD15F577A0CB834E91B529F8 /* DescribeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A67417E85B20A0305769ADEB /* DescribeTests.swift */; };
 		FEB7AFAC6F36B0A228B18E53 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFD6F83EDE1D1B3C6583CA2 /* HomeView.swift */; };
@@ -52,6 +58,7 @@
 		12E4C0E5858140838F20315D /* RollcallApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RollcallApp.swift; sourceTree = "<group>"; };
 		13C82F280CB220B602E14BD7 /* Rollcall.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Rollcall.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1977DF66D4EBFC213C234AA9 /* TextReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextReader.swift; sourceTree = "<group>"; };
+		2914CAC52BA5D00E553C7896 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2FEE5FAA5282AC4B5B27A285 /* DayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayView.swift; sourceTree = "<group>"; };
 		3338C0088AD1D85BBC192224 /* AskView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskView.swift; sourceTree = "<group>"; };
 		3937582F0FFBD6B5E459500E /* SQLite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLite.swift; sourceTree = "<group>"; };
@@ -61,21 +68,26 @@
 		4A483887668DB43901E27072 /* IndexTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IndexTests.swift; sourceTree = "<group>"; };
 		5A1997A8810C91B5E8EFA09A /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		5BF998A67E39120DA47F3F09 /* Indexer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Indexer.swift; sourceTree = "<group>"; };
+		65B2A5A9D2D82E7EBC8D2B34 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		6B845F11F5336E20D3D34946 /* Database.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Database.swift; sourceTree = "<group>"; };
 		6D912E325AE055A08E829A0A /* Asker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Asker.swift; sourceTree = "<group>"; };
 		7A657B52D0E90832FD7F1D12 /* ChatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStore.swift; sourceTree = "<group>"; };
 		8C273AD213093417AF25A4E7 /* Batches.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Batches.swift; sourceTree = "<group>"; };
+		96D77CEFE9459E0EEDFC2E10 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		97A6C0F947C4F73F48D28C6B /* DescribeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DescribeModels.swift; sourceTree = "<group>"; };
 		A0367CDA69CEECD0500AF5E9 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		A67417E85B20A0305769ADEB /* DescribeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DescribeTests.swift; sourceTree = "<group>"; };
+		AB9A6EA427A7401FEA499330 /* StoryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryViews.swift; sourceTree = "<group>"; };
 		B3AAD33DC0DFEA4D31F456EF /* SearchResults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchResults.swift; sourceTree = "<group>"; };
+		B6C4282EC9C0C599D457CB30 /* PlacesViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacesViews.swift; sourceTree = "<group>"; };
 		B73A6E70931D9E430DA1F67D /* PhotoViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoViews.swift; sourceTree = "<group>"; };
 		C5F739A9B71FD64C17D62DDD /* AskTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskTests.swift; sourceTree = "<group>"; };
 		C72BF8C5C031FDD0A3132B74 /* Stop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stop.swift; sourceTree = "<group>"; };
-		DBC4AF22D18486E65BF74CE2 /* DescribeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DescribeView.swift; sourceTree = "<group>"; };
 		DC619FC23F80A4A43B6BBFBC /* Captioner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Captioner.swift; sourceTree = "<group>"; };
+		EC47EDDA47BF40905B608015 /* DeveloperView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeveloperView.swift; sourceTree = "<group>"; };
 		ED250786CB1775D01947D255 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		EFFD6F83EDE1D1B3C6583CA2 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		F22AF5957FD6A837C5BD8CF3 /* Memories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Memories.swift; sourceTree = "<group>"; };
 		F288CA58DCBBD422BB4C6A03 /* RollcallTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = RollcallTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -106,6 +118,7 @@
 			isa = PBXGroup;
 			children = (
 				6B845F11F5336E20D3D34946 /* Database.swift */,
+				F22AF5957FD6A837C5BD8CF3 /* Memories.swift */,
 				A0367CDA69CEECD0500AF5E9 /* Models.swift */,
 				3937582F0FFBD6B5E459500E /* SQLite.swift */,
 				C72BF8C5C031FDD0A3132B74 /* Stop.swift */,
@@ -148,10 +161,14 @@
 			children = (
 				3338C0088AD1D85BBC192224 /* AskView.swift */,
 				2FEE5FAA5282AC4B5B27A285 /* DayView.swift */,
-				DBC4AF22D18486E65BF74CE2 /* DescribeView.swift */,
+				EC47EDDA47BF40905B608015 /* DeveloperView.swift */,
 				EFFD6F83EDE1D1B3C6583CA2 /* HomeView.swift */,
 				B73A6E70931D9E430DA1F67D /* PhotoViews.swift */,
+				B6C4282EC9C0C599D457CB30 /* PlacesViews.swift */,
+				96D77CEFE9459E0EEDFC2E10 /* RootView.swift */,
 				B3AAD33DC0DFEA4D31F456EF /* SearchResults.swift */,
+				AB9A6EA427A7401FEA499330 /* StoryViews.swift */,
+				65B2A5A9D2D82E7EBC8D2B34 /* Theme.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -160,6 +177,7 @@
 			isa = PBXGroup;
 			children = (
 				ED250786CB1775D01947D255 /* AppModel.swift */,
+				2914CAC52BA5D00E553C7896 /* Assets.xcassets */,
 				12E4C0E5858140838F20315D /* RollcallApp.swift */,
 				63CAC8C09DDD5FE502A78458 /* Ask */,
 				631DA745C71A80676D0D8861 /* Data */,
@@ -215,6 +233,7 @@
 			buildConfigurationList = EE4327311FC25E14251B6753 /* Build configuration list for PBXNativeTarget "Rollcall" */;
 			buildPhases = (
 				FD76B966B88672F192374B8A /* Sources */,
+				897FF46B160BB17A28389B60 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -258,6 +277,17 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		897FF46B160BB17A28389B60 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				73DD8FF3FAC2C463D56E1959 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		F866108C60242FE88AF15470 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -284,19 +314,24 @@
 				DCB96BA9829EB77A5446671A /* Database.swift in Sources */,
 				ABCB34E61A4F9E803D3417A4 /* DayView.swift in Sources */,
 				C71EBCB699E646142CA8E888 /* DescribeModels.swift in Sources */,
-				5CEEA2BE7BB45DEDAB5C3793 /* DescribeView.swift in Sources */,
+				991F11D3B27A5315FB7640FF /* DeveloperView.swift in Sources */,
 				FEB7AFAC6F36B0A228B18E53 /* HomeView.swift in Sources */,
 				D126213C1C89E3BCA52DD9F6 /* Indexer.swift in Sources */,
 				EC83400F56B95481D65F474F /* Keychain.swift in Sources */,
+				D5E1F5948340FAAC94A61911 /* Memories.swift in Sources */,
 				89AABC0BBD0D16457CBA689E /* Models.swift in Sources */,
 				DCB4B992037C4843FBEE4445 /* PhotoViews.swift in Sources */,
 				94CF4EA9980AAD6B36DB0A17 /* PlaceNamer.swift in Sources */,
+				04CBD134FB76A375EC960F62 /* PlacesViews.swift in Sources */,
 				55A44494F32AD1A6AB45859A /* RestaurantFinder.swift in Sources */,
 				E41E952C08A9AE91E0F4DD42 /* RollcallApp.swift in Sources */,
+				58E183472457DDD83127B45E /* RootView.swift in Sources */,
 				A7E7CB011E40F98B2F677FEC /* SQLite.swift in Sources */,
 				86C9DC301EE4973E421441C5 /* SearchResults.swift in Sources */,
 				4906C4812355F93487722D73 /* Stop.swift in Sources */,
+				EB2B84B03B63419FD6C8C71F /* StoryViews.swift in Sources */,
 				1B358CF7F58E978E6F154910 /* TextReader.swift in Sources */,
+				5D8D3A6798ABD7738AF579F8 /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -316,13 +351,13 @@
 			baseConfigurationReference = 5A1997A8810C91B5E8EFA09A /* Config.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Rollcall/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Rollcall;
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Rollcall reads your whole photo library (dates, places and what's in each photo) so you can ask questions about it.";
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -478,13 +513,13 @@
 			baseConfigurationReference = 5A1997A8810C91B5E8EFA09A /* Config.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Rollcall/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Rollcall;
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Rollcall reads your whole photo library (dates, places and what's in each photo) so you can ask questions about it.";
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

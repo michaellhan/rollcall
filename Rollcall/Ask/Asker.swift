@@ -5,6 +5,8 @@ struct AskAnswer: Sendable, Equatable {
     var text: String
     var photos: [DayPhoto]
     var cost: Double
+    /// Claude's text as written, refs included (stories place photos by where the refs are).
+    var raw = ""
 }
 
 /// A conversation with Claude about the photo library. Claude calls tools that search the local index;
@@ -13,20 +15,25 @@ actor Asker {
     private let db: Database
     private var tools: ToolRunner
     private var system: String?
+    /// Added to the end of the system prompt, e.g. how to write a story.
+    private let extra: String?
     /// The conversation exactly as sent and received. It's only ever appended to: Claude's thinking blocks are
     /// tied to everything before them, so earlier turns must go back unchanged.
     private var messages: [[String: Any]] = []
 
     static let maxRounds = 10
 
-    init(db: Database) {
+    init(db: Database, extra: String? = nil) {
         self.db = db
+        self.extra = extra
         tools = ToolRunner(db: db)
     }
 
     func ask(_ question: String, client: ClaudeClient, model: CaptionModel,
              onStatus: @escaping @Sendable @MainActor (String) -> Void) async throws -> AskAnswer {
-        if system == nil { system = try await Self.systemPrompt(db: db, now: Date()) }
+        if system == nil {
+            system = try await Self.systemPrompt(db: db, now: Date()) + (extra.map { "\n\n" + $0 } ?? "")
+        }
         let checkpoint = messages.count
         messages.append(["role": "user", "content": question])
         var cost = 0.0
@@ -105,7 +112,7 @@ actor Asker {
         for ref in refs {
             if let photo = await tools.photo(ref: ref), !photos.contains(photo) { photos.append(photo) }
         }
-        return AskAnswer(text: clean, photos: photos, cost: cost)
+        return AskAnswer(text: clean, photos: photos, cost: cost, raw: text)
     }
 
     static func extractRefs(_ text: String) -> (text: String, refs: [String]) {
@@ -147,8 +154,10 @@ actor Asker {
             "nearest_restaurant" is just the closest food place to where the photo was taken, so present it as \
             a likely guess ("probably at…"). Places come from reverse geocoding the photo's GPS.
 
-            How to answer: be brief and direct, like a friend with a perfect memory. Give dates as weekday and \
-            date, and name places. To show photos, write their refs in double brackets, like [[p3]] [[p8]]; the \
+            How to answer: be brief and warm, like a friend who was there and remembers everything. Give dates as \
+            weekday and date, and name places. Talk about the user's life, not about the app: don't mention \
+            descriptions, tools, searches, time zones or how reliable the data is unless an answer came up short \
+            or two facts truly can't both be right. To show photos, write their refs in double brackets, like [[p3]] [[p8]]; the \
             app turns them into thumbnails under your answer. Show the few that best answer the question (at \
             most 12). Use plain sentences or a short list, no headings or tables.
             """

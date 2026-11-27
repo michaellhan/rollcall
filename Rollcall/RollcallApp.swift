@@ -4,10 +4,13 @@ import SwiftUI
 struct RollcallApp: App {
     @State private var model = AppModel()
 
+    init() { Theme.configureAppearance() }
+
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            RootView()
                 .environment(model)
+                .tint(Theme.clay)
         }
     }
 }

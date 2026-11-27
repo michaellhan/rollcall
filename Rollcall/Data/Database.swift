@@ -119,6 +119,21 @@ actor Database {
                 """)
             try db.setUserVersion(4)
         }
+        if try db.userVersion() < 5 {
+            // Stories Claude wrote about a day. `body` keeps the [[p3]] refs; `refs` maps each to a photo id.
+            try db.exec("""
+                CREATE TABLE stories(
+                    id TEXT PRIMARY KEY,
+                    day TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    refs TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    created_at REAL NOT NULL
+                );
+                """)
+            try db.setUserVersion(5)
+        }
     }
 
     // MARK: Meta
@@ -647,5 +662,69 @@ actor Database {
 
     func deleteChat(id: Int64) throws {
         try db.run("DELETE FROM chats WHERE id = ?", [id])
+    }
+
+    // MARK: Stories
+
+    func saveStory(_ story: Story) throws {
+        let refs = String(decoding: try JSONEncoder().encode(story.refs), as: UTF8.self)
+        try db.run("""
+            INSERT OR REPLACE INTO stories(id, day, title, body, refs, model, created_at) VALUES(?, ?, ?, ?, ?, ?, ?)
+            """, [story.id, story.day, story.title, story.body, refs, story.model, story.createdAt])
+    }
+
+    /// Every story, newest day first.
+    func stories() throws -> [Story] {
+        try db.query("SELECT id, day, title, body, refs, model, created_at FROM stories ORDER BY day DESC", [],
+                     Self.story)
+    }
+
+    func story(id: String) throws -> Story? {
+        try db.query("SELECT id, day, title, body, refs, model, created_at FROM stories WHERE id = ?", [id],
+                     Self.story).first
+    }
+
+    func deleteStory(id: String) throws {
+        try db.run("DELETE FROM stories WHERE id = ?", [id])
+    }
+
+    private static func story(_ r: Row) -> Story {
+        Story(id: r.text(0), day: r.text(1), title: r.text(2), body: r.text(3),
+              refs: (try? JSONDecoder().decode([String: String].self, from: Data(r.text(4).utf8))) ?? [:],
+              model: r.text(5), createdAt: r.date(6) ?? Date())
+    }
+
+    // MARK: Places by name
+
+    /// Named places the user has been: restaurants and venues Claude read from signs and menus, the nearest
+    /// restaurant to food photos, and landmarks from the geocoder. Grouped by name and city, most visited first.
+    func venues() throws -> [Venue] {
+        let rows = try db.query("""
+            SELECT ph.id, ph.day, ph.taken_at, ph.venue, ph.restaurant, ph.restaurant_category, ph.is_food,
+                   ph.is_screenshot, \(Self.placeColumns)
+            FROM photos ph LEFT JOIN places pl ON pl.key = ph.place_key
+            WHERE ph.day IS NOT NULL AND ph.is_screenshot = 0
+              AND (ph.venue IS NOT NULL OR ph.restaurant IS NOT NULL OR pl.area IS NOT NULL)
+            ORDER BY ph.taken_at
+            """) { r in
+            (id: r.text(0), day: r.text(1), takenAt: r.date(2), venue: r.optionalText(3), restaurant: r.optionalText(4),
+             category: r.optionalText(5), isFood: r.int(6) != 0, place: Self.placeName(r, from: 8))
+        }
+        return Venue.group(rows.compactMap { row in
+            let city = row.place?.city ?? row.place?.region ?? row.place?.country
+            if let venue = row.venue?.nilIfBlank {
+                return Venue.Sighting(photoID: row.id, day: row.day, takenAt: row.takenAt, name: venue,
+                                      kind: row.isFood ? .food : .venue, city: city)
+            }
+            if row.isFood, let restaurant = row.restaurant?.nilIfBlank {
+                return Venue.Sighting(photoID: row.id, day: row.day, takenAt: row.takenAt, name: restaurant,
+                                      kind: .food, city: city, category: row.category)
+            }
+            if let landmark = row.place?.landmark {
+                return Venue.Sighting(photoID: row.id, day: row.day, takenAt: row.takenAt, name: landmark,
+                                      kind: .landmark, city: city)
+            }
+            return nil
+        })
     }
 }

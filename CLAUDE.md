@@ -14,9 +14,11 @@ no TestFlight, no server push. See README.md for the plan.
   `calm xcodebuild test -project Rollcall.xcodeproj -scheme Rollcall -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build/dd`
 - Run without the panel: `xcrun simctl install booted build/dd/Build/Products/Debug-iphonesimulator/Rollcall.app`,
   `xcrun simctl privacy booted grant photos com.mhan.rollcall`, `xcrun simctl launch booted com.mhan.rollcall`,
-  `xcrun simctl io booted screenshot out.png`. Add `-openDay YYYY-MM-DD` to the launch to open a day screen,
-  `-openDescribe 1` for the Describe screen, `-openAsk 1` for the chat (`-openChat ID` to open a saved one), `-ask "QUESTION"` to ask one, or
-  `-search WORDS` to run a search.
+  `xcrun simctl io booted screenshot out.png`. Add `-openDay YYYY-MM-DD` to the launch to open a day screen (plus `-openPhoto N` for its Nth photo),
+  `-openDescribe 1` for the hidden developer menu (describing, model, spending, API key), `-openAsk 1` for the chat
+  (`-openChat ID` to open a saved one), `-ask "QUESTION"` to ask one, `-search WORDS` to run a search,
+  `-openTab home|ask|places|stories` for a tab, or `-openStory YYYY-MM-DD` for a day's story (writes it if missing and a key is set).
+- On the phone, the developer menu opens by long-pressing the "Rollcall" title on Home.
 - The index lives in the app's `Library/Application Support/rollcall.sqlite`
   (`xcrun simctl get_app_container booted com.mhan.rollcall data`); inspect it with `sqlite3`.
 
@@ -28,7 +30,18 @@ no TestFlight, no server push. See README.md for the plan.
 - `Index/PlaceNamer.swift`: reverse-geocodes ~200 m grid cells (`places`), throttled for Apple's rate limit.
 - `Index/RestaurantFinder.swift`: nearest food place (MapKit POI search, 60 m) for food photos, cached per
   ~10 m cell in `nearby`. Stops on the first network error and resumes next launch.
-- `Data/Stop.swift`: groups a day's photos into stops. `Views/`: home timeline, day screen, photo viewer.
+- `Data/Stop.swift`: groups a day's photos into stops. `Data/Memories.swift`: `Story` (a day written up by
+  Claude, `stories` table v5, body keeps `[[pN]]` refs) and `Venue` (photos grouped by venue/restaurant/landmark
+  name into visits, from `Database.venues()`).
+- `Views/`: the Memory Book design (PRODUCT.md is the brief). `Theme.swift` holds the tokens (paper, card, ink,
+  clay…, all light/dark), Iowan Old Style via `Theme.serif`, and shared pieces (`PrintPhoto`/`PrintRow` taped
+  prints, chips, cards). `RootView` is the tab bar (Home, Ask, Places, Stories) and `Route` + `.routes()` the
+  navigation. `DeveloperView` is the hidden menu; keys, models and cost never appear elsewhere. Anti-overlap with
+  Apple Photos: no photo grids as a main surface, no "On this day"; photos appear as evidence next to words.
+- Describing runs automatically after each sync when a key is set (`AppModel.autoDescribe`, on by default; not
+  under XCTest). Stories reuse `Asker` with `AppModel.storyInstructions` appended to the system prompt.
+- `scripts/make-icon.swift` draws the app icon (light/dark/tinted) and launch mark into `Assets.xcassets`:
+  `xcrun swift scripts/make-icon.swift`.
 - `Describe/`: `ClaudeClient` (raw URLSession to the Messages API, structured JSON output, effort low,
   server-side refusal fallback on Opus/Sonnet), `Captioner` (4 requests at a time, retries 429/5xx, stops the
   run on a bad key or rejected request), `ScreenshotReader` + `TextReader` (Vision OCR), `Keychain` (the key, saved

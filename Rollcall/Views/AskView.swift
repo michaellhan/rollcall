@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Chat with Claude about the photo library. Claude searches the on-device index with tools.
+/// Chat with Claude about the photo library. Claude searches the on-device index with tools and answers in
+/// words, with the photos that prove it underneath as prints.
 struct AskView: View {
     @Environment(AppModel.self) private var model
     @State private var draft = ""
@@ -12,20 +13,24 @@ struct AskView: View {
         "Where was I a year ago today?",
         "What did I eat last weekend?",
         "When was I last at the beach?",
-        "What restaurants did I go to most this year?",
+        "Which restaurants do I go back to most?",
     ]
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 20) {
+                LazyVStack(alignment: .leading, spacing: 30) {
                     if model.chat.isEmpty { intro }
                     ForEach(model.chat) { turn in
-                        TurnView(turn: turn) { selected = $0 }
+                        TurnView(turn: turn, isLast: turn.id == model.chat.last?.id) { selected = $0 }
                             .id(turn.id)
+                            .transition(.opacity.combined(with: .offset(y: 12)))
                     }
                 }
-                .padding()
+                .padding(.horizontal, Theme.pad)
+                .padding(.top, 8)
+                .padding(.bottom, 20)
+                .animation(Theme.ease, value: model.chat)
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: model.chat) {
@@ -34,25 +39,20 @@ struct AskView: View {
                 }
             }
         }
+        .paper()
         .safeAreaInset(edge: .bottom) { inputBar }
         .navigationTitle("Ask")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("History", systemImage: "clock.arrow.circlepath") { showingHistory = true }
-                    .disabled(model.savedChats.isEmpty)
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    @Bindable var model = model
-                    Picker("Model", selection: $model.chatModel) {
-                        ForEach(CaptionModel.allCases) { Text($0.name).tag($0) }
-                    }
+            ToolbarItem(placement: .topBarLeading) {
+                if !model.chat.isEmpty {
                     Button("New chat", systemImage: "square.and.pencil") { model.newChat() }
-                        .disabled(model.asking || model.chat.isEmpty)
-                } label: {
-                    Label("Options", systemImage: "ellipsis.circle")
+                        .disabled(model.asking)
                 }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Past chats", systemImage: "clock.arrow.circlepath") { showingHistory = true }
+                    .disabled(model.savedChats.isEmpty)
             }
         }
         .sheet(isPresented: $showingHistory) {
@@ -64,6 +64,12 @@ struct AskView: View {
         .fullScreenCover(item: $selected) { photo in
             PhotoViewer(photo: photo, place: photo.placeKey.flatMap { model.places[$0] })
         }
+        .onChange(of: model.focusAsk, initial: true) { _, focus in
+            if focus {
+                typing = true
+                model.focusAsk = false
+            }
+        }
         .task {
             // Test hooks: `-openChat 3` opens saved chat 3; `-ask "where was I on 2012-08-08?"` asks one.
             let openID = UserDefaults.standard.integer(forKey: "openChat")
@@ -73,78 +79,97 @@ struct AskView: View {
     }
 
     @ViewBuilder private var intro: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Ask anything about your photos: where you were, what you ate, when you last did something.")
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Ask your camera roll anything")
+                    .font(Theme.serif(.largeTitle, bold: true))
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Where you were, what you ate, when you last did something. Claude looks through your photos and answers with them.")
+                    .font(Theme.serif(.body))
+                    .foregroundStyle(Theme.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.top, 12)
+
             if model.hasAPIKey {
-                ForEach(suggestions, id: \.self) { question in
-                    Button {
-                        model.ask(question)
-                    } label: {
-                        Text(question)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .background(Color(.secondarySystemBackground), in: Capsule())
+                FlowLayout(spacing: 8) {
+                    ForEach(suggestions, id: \.self) { question in
+                        Button(question) { model.ask(question) }
+                            .buttonStyle(ChipStyle())
                     }
-                    .buttonStyle(.plain)
                 }
-                if let s = model.captionStats, s.cameraDone < s.cameraTotal {
-                    Text("\(s.cameraDone.formatted()) of \(s.cameraTotal.formatted()) photos are described so far. The rest can be found by date and place only.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                if let s = model.captionStats, s.cameraTotal > 0, s.cameraDone < s.cameraTotal {
+                    Text("Rollcall is still getting to know your photos (\(s.cameraDone.formatted()) of \(s.cameraTotal.formatted())). Until then some answers go by date and place only.")
+                        .font(Theme.serif(.footnote, italic: true))
+                        .foregroundStyle(Theme.ink2)
                 }
             } else {
-                NavigationLink("Add your Claude API key first", value: "describe")
+                Text("Claude isn't connected on this phone yet.")
+                    .font(Theme.serif(.body, italic: true))
+                    .foregroundStyle(Theme.ink2)
             }
+
             if !model.savedChats.isEmpty {
-                Text("Recent chats")
-                    .font(.headline)
-                    .padding(.top, 12)
-                ForEach(model.savedChats.prefix(5)) { saved in
-                    Button {
-                        Task { await model.openChat(saved.id) }
-                    } label: {
-                        ChatRow(chat: saved)
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionTitle(title: "Earlier questions") {
+                        if model.savedChats.count > 4 { Button("See all") { showingHistory = true } }
                     }
-                    .buttonStyle(.plain)
+                    VStack(spacing: 0) {
+                        ForEach(Array(model.savedChats.prefix(4).enumerated()), id: \.element.id) { index, saved in
+                            if index > 0 { Hairline().padding(.leading, 16) }
+                            Button { Task { await model.openChat(saved.id) } } label: {
+                                ChatRow(chat: saved).padding(.horizontal, 16)
+                            }
+                            .buttonStyle(PressStyle())
+                        }
+                    }
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                        .strokeBorder(Theme.hair, lineWidth: 1))
                 }
-                if model.savedChats.count > 5 {
-                    Button("All chats") { showingHistory = true }
-                }
+                .padding(.top, 10)
             }
         }
     }
 
     private var inputBar: some View {
-        VStack(spacing: 4) {
-            HStack(alignment: .bottom, spacing: 8) {
-                TextField("Ask about your photos", text: $draft, axis: .vertical)
-                    .lineLimit(1...5)
-                    .focused($typing)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20))
-                    .onSubmit(send)
-                if model.asking {
-                    Button { model.stopAsking() } label: {
-                        Image(systemName: "stop.circle.fill").font(.system(size: 32))
-                    }
-                } else {
-                    Button(action: send) {
-                        Image(systemName: "arrow.up.circle.fill").font(.system(size: 32))
-                    }
-                    .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || !model.hasAPIKey)
+        HStack(alignment: .bottom, spacing: 10) {
+            TextField("", text: $draft, prompt: Text(model.chat.isEmpty ? "Ask anything…" : "Ask a follow-up…")
+                .font(Theme.serif(.body, italic: true)).foregroundStyle(Theme.ink2), axis: .vertical)
+                .font(.body)
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1...5)
+                .focused($typing)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous)
+                    .strokeBorder(typing ? Theme.clay.opacity(0.5) : Theme.hair, lineWidth: 1))
+                .animation(.easeOut(duration: 0.2), value: typing)
+                .onSubmit(send)
+            if model.asking {
+                Button { model.stopAsking() } label: {
+                    Image(systemName: "stop.fill")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Theme.paper)
+                        .frame(width: 46, height: 46)
+                        .background(Theme.ink, in: Circle())
                 }
-            }
-            if model.chatCost > 0 {
-                Text("This chat: \(dollars(model.chatCost)) with \(model.chatModel.name)")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                .accessibilityLabel("Stop")
+                .transition(.scale.combined(with: .opacity))
+            } else {
+                SendButton(size: 46, enabled: !draft.trimmingCharacters(in: .whitespaces).isEmpty && model.hasAPIKey,
+                           action: send)
+                    .transition(.scale.combined(with: .opacity))
             }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(.bar)
+        .animation(.easeOut(duration: 0.2), value: model.asking)
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+        .background(Theme.paper.opacity(0.97))
+        .overlay(alignment: .top) { Hairline() }
     }
 
     private func send() {
@@ -166,17 +191,22 @@ private struct ChatHistoryView: View {
                 ForEach(model.savedChats) { saved in
                     Button { onOpen(saved.id) } label: { ChatRow(chat: saved) }
                         .buttonStyle(.plain)
-                        .listRowBackground(saved.id == model.chatID ? Color.accentColor.opacity(0.12) : nil)
+                        .listRowBackground(saved.id == model.chatID ? Theme.clay.opacity(0.1) : Theme.card)
+                        .listRowSeparatorTint(Theme.hair)
                 }
                 .onDelete { offsets in
                     let ids = offsets.map { model.savedChats[$0].id }
                     Task { for id in ids { await model.deleteChat(id) } }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .paper()
             .overlay {
-                if model.savedChats.isEmpty { ContentUnavailableView("No saved chats", systemImage: "bubble.left") }
+                if model.savedChats.isEmpty {
+                    EmptyPage(title: "No past chats", message: "Your questions are kept here after each answer.")
+                }
             }
-            .navigationTitle("Chats")
+            .navigationTitle("Past chats")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -189,62 +219,107 @@ private struct ChatRow: View {
     let chat: ChatSummary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(chat.title).lineLimit(1)
-            Text("\(chat.updatedAt.formatted(.relative(presentation: .named))) · \(chat.turns) \(chat.turns == 1 ? "question" : "questions")")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(chat.title)
+                    .font(Theme.serif(.body))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Text(chat.updatedAt.formatted(.relative(presentation: .named)))
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+            }
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.ink2)
+                .accessibilityHidden(true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 12)
         .contentShape(Rectangle())
     }
 }
 
+/// One question and Claude's answer: the words first, then the photos as prints, then where to go next.
 private struct TurnView: View {
     let turn: ChatTurn
+    let isLast: Bool
     let onSelect: (DayPhoto) -> Void
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 4)
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Spacer(minLength: 48)
+                Spacer(minLength: 56)
                 Text(turn.question)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .foregroundStyle(.white)
-                    .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 18))
+                    .font(.body)
+                    .foregroundStyle(Theme.onClay)
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 11)
+                    .background(Theme.clayFill, in: UnevenRoundedRectangle(
+                        topLeadingRadius: 20, bottomLeadingRadius: 20, bottomTrailingRadius: 6, topTrailingRadius: 20,
+                        style: .continuous))
             }
             if let answer = turn.answer {
-                Text(Self.markdown(answer.text))
+                Text(answer.text.inlineMarkdown)
+                    .font(Theme.serif(.body))
+                    .foregroundStyle(Theme.ink)
+                    .lineSpacing(4)
+                    .tint(Theme.clay)
                     .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
                 if !answer.photos.isEmpty {
-                    LazyVGrid(columns: columns, spacing: 3) {
-                        ForEach(answer.photos) { photo in
-                            PhotoThumb(photo: photo)
-                                .clipShape(RoundedRectangle(cornerRadius: 4))
-                                .contentShape(Rectangle())
-                                .onTapGesture { onSelect(photo) }
-                        }
-                    }
+                    PrintRow(photos: answer.photos, caption: { caption(for: $0, in: answer.photos) }, onSelect: onSelect)
+                        .transition(.opacity)
+                    footer(for: answer.photos)
                 }
             }
             if let status = turn.status {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text(status).font(.subheadline).foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    ProgressView().controlSize(.small).tint(Theme.clay)
+                    Text(status)
+                        .font(Theme.serif(.callout, italic: true))
+                        .foregroundStyle(Theme.ink2)
+                        .contentTransition(.opacity)
                 }
+                .animation(.easeOut(duration: 0.2), value: status)
             }
             if let error = turn.error {
-                Text(error).font(.footnote).foregroundStyle(.red)
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.warning)
             }
         }
     }
 
-    static func markdown(_ text: String) -> AttributedString {
-        (try? AttributedString(markdown: text,
-                               options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-            ?? AttributedString(text)
+    /// Times when every photo is from one day, dates otherwise.
+    private func caption(for photo: DayPhoto, in photos: [DayPhoto]) -> String? {
+        guard let takenAt = photo.takenAt else { return nil }
+        return Self.oneDay(photos) != nil ? DateText.time(takenAt)
+            : takenAt.formatted(.dateTime.month(.abbreviated).day().year())
+    }
+
+    @ViewBuilder private func footer(for photos: [DayPhoto]) -> some View {
+        if let day = Self.oneDay(photos), let date = DayKey.date(from: day) {
+            VStack(alignment: .leading, spacing: 12) {
+                NavigationLink(value: Route.day(day)) {
+                    Text("Open \(date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())) →")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.clay)
+                }
+                if isLast {
+                    NavigationLink(value: Route.story(day)) {
+                        Label("Write this day up as a story", systemImage: "book")
+                    }
+                    .buttonStyle(ChipStyle())
+                }
+            }
+        }
+    }
+
+    /// The day every photo is from, if they share one.
+    static func oneDay(_ photos: [DayPhoto]) -> String? {
+        let days = Set(photos.compactMap { $0.takenAt.map { DayKey.key(for: $0) } })
+        return days.count == 1 ? days.first : nil
     }
 }

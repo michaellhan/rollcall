@@ -4,5 +4,12 @@
 <dict>
 	<key>AnthropicAPIKey</key>
 	<string>$(ANTHROPIC_API_KEY)</string>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+		<key>UIImageName</key>
+		<string>LaunchMark</string>
+	</dict>
 </dict>
 </plist>

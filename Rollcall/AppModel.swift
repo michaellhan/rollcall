@@ -2,8 +2,15 @@ import Observation
 import Photos
 import SwiftUI
 
+/// The four tabs.
+enum AppTab: String, Hashable { case home, ask, places, stories }
+
 @MainActor @Observable
 final class AppModel {
+    var tab: AppTab = .home
+    /// Set when something wants the Ask field focused (the ask box on Home).
+    var focusAsk = false
+    var showingDeveloper = false
     var access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     var stats: LibraryStats?
     var days: [DaySummary] = []
@@ -45,6 +52,14 @@ final class AppModel {
     /// The saved chat on screen (nil until its first answer is saved).
     var chatID: Int64?
     var savedChats: [ChatSummary] = []
+
+    // Memories
+    var stories: [Story] = []
+    var venues: [Venue] = []
+    /// Describing runs on its own after indexing (owner's call). Developer menu only.
+    var autoDescribe = UserDefaults.standard.object(forKey: "autoDescribe") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(autoDescribe, forKey: "autoDescribe") }
+    }
 
     let db: Database?
     private let indexer: Indexer?
@@ -113,6 +128,7 @@ final class AppModel {
             startReadingScreenshots()
             startFindingRestaurants()
             if !batches.isEmpty { collectBatches() }
+            describeIfOn()
         } catch {
             lastError = "Indexing failed: \(error)"
         }
@@ -140,6 +156,8 @@ final class AppModel {
             usage = try await db.usage()
             batches = try await db.openBatches()
             savedChats = try await db.chats()
+            stories = try await db.stories()
+            venues = try await db.venues()
         } catch {
             lastError = "Couldn't read the index: \(error)"
         }
@@ -185,6 +203,14 @@ final class AppModel {
             }
             self?.finishDescribing()
         }
+    }
+
+    /// Describes new photos quietly in the background when that's on and there are some left.
+    private func describeIfOn() {
+        let testing = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        guard autoDescribe, !testing, hasAPIKey, !describing, !batchWorking,
+              (captionStats?.cameraRemaining ?? 0) > 0 else { return }
+        startDescribing()
     }
 
     func pauseDescribing() {
@@ -410,6 +436,57 @@ final class AppModel {
     }
 
     var chatCost: Double { chat.compactMap(\.answer?.cost).reduce(0, +) }
+
+    /// Opens the Ask tab with the field focused, or asks `question` right away.
+    func openAsk(_ question: String? = nil) {
+        tab = .ask
+        if let question {
+            if asking { return }
+            if !chat.isEmpty { newChat() }
+            ask(question)
+        } else {
+            focusAsk = true
+        }
+    }
+
+    // MARK: Stories
+
+    static let storyInstructions = """
+        This conversation is different: you're writing one short story about a day for the user's memory book, \
+        as a warm friend who was there. Look the day up with day_summary first (and search_photos if it helps).
+
+        Format: the first line is "# " and a title of at most six words that only fits this day, like \
+        "Three waterfalls in one afternoon". Then two to four short paragraphs, 100 to 220 words in all, in the \
+        past tense, talking to the user as "you". After the paragraph a photo belongs to, put one to three photo \
+        refs on a line of their own, like [[p2]] [[p5]]; show two to six photos in all. No other headings, no \
+        lists, no closing question.
+
+        Use only real details from the tools: places, times, food, signs and what the photos show. Never invent \
+        people, names, feelings or events. If little is known about the day, keep it short and simple. Tell it \
+        like a memory: don't open by restating the date (the page shows it), and never mention clocks, time \
+        zones, GPS, tags, photo settings jargon, the phone, the app or how you know something.
+        """
+
+    /// Asks Claude to write the story of `day` and saves it. `onStatus` gets short progress lines.
+    func writeStory(day: String, onStatus: @escaping @Sendable @MainActor (String) -> Void) async throws -> Story {
+        guard let db else { throw ToolError("The index isn't open.") }
+        guard let key = Keychain.apiKey() else { throw ToolError("Claude isn't connected yet.") }
+        let writer = Asker(db: db, extra: Self.storyInstructions)
+        let model = chatModel
+        let answer = try await writer.ask("Write the story of my day on \(day).", client: ClaudeClient(apiKey: key),
+                                          model: model, onStatus: onStatus)
+        let parsed = Story.parse(answer.raw.isEmpty ? answer.text : answer.raw)
+        let story = Story(id: Story.id(day: day), day: day, title: parsed.title, body: parsed.body,
+                          refs: await writer.state().refs, model: model.rawValue, createdAt: Date())
+        try await db.saveStory(story)
+        stories = (try? await db.stories()) ?? stories
+        return story
+    }
+
+    func deleteStory(_ id: String) async {
+        try? await db?.deleteStory(id: id)
+        stories = (try? await db?.stories()) ?? stories.filter { $0.id != id }
+    }
 }
 
 struct ChatTurn: Identifiable, Equatable {

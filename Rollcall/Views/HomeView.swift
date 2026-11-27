@@ -1,185 +1,211 @@
 import Photos
 import SwiftUI
 
+/// Home, for now: ask first, then every day as a line in the book. (A new home is being designed.)
+/// Long-press the "Rollcall" title to open the developer menu.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var path: [String] = []
+    @State private var path: [Route] = []
     @State private var jumpDate = Date()
     @State private var showingDatePicker = false
-    @State private var query = ""
 
     var body: some View {
         NavigationStack(path: $path) {
-            Group {
-                if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                    List {
-                        if model.access != .authorized { accessSection }
-                        if model.access == .authorized { askSection }
-                        indexSection
-                        describeSection
-                        if !model.days.isEmpty {
-                            Section("Days") {
-                                ForEach(model.days) { day in
-                                    NavigationLink(value: day.id) { DayRow(day: day) }
-                                }
-                            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    header
+                    if model.access == .authorized {
+                        askBox.padding(.top, 14)
+                        if let line = statusLine {
+                            Text(line)
+                                .font(Theme.serif(.footnote, italic: true))
+                                .foregroundStyle(Theme.ink2)
+                                .padding(.top, 10)
+                                .padding(.horizontal, 4)
+                                .contentTransition(.opacity)
                         }
+                        days.padding(.top, 28)
+                    } else {
+                        accessPage
                     }
-                } else {
-                    SearchResults(query: query)
                 }
+                .padding(.horizontal, Theme.pad)
+                .padding(.bottom, 32)
+                .animation(Theme.ease, value: statusLine)
             }
-            .searchable(text: $query, prompt: "Food, places, text in screenshots…")
-            .navigationTitle("Rollcall")
-            .navigationDestination(for: String.self) { value in
-                switch value {
-                case "describe": DescribeView()
-                case "ask": AskView()
-                default: DayView(day: value)
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { showingDatePicker = true } label: { Label("Go to a day", systemImage: "calendar") }
-                        .disabled(model.days.isEmpty)
-                }
-            }
+            .paper()
+            .toolbar(.hidden, for: .navigationBar)
+            .refreshable { await model.sync() }
+            .routes()
             .sheet(isPresented: $showingDatePicker) {
                 DateJumpSheet(date: $jumpDate) {
-                    if let day = model.nearestDay(to: jumpDate) { path = [day] }
+                    if let day = model.nearestDay(to: jumpDate) { path = [.day(day)] }
                 }
             }
-            .refreshable { await model.sync() }
         }
         .task {
-            await model.refreshAll()
-            // Test hook: `simctl launch <device> com.mhan.rollcall -openDay 2018-03-30`
-            if let day = UserDefaults.standard.string(forKey: "openDay") { path = [day] }
-            // `-openDescribe 1` opens the Describe screen; `-search ramen` runs a search.
-            if UserDefaults.standard.bool(forKey: "openDescribe") { path = ["describe"] }
-            if UserDefaults.standard.bool(forKey: "openAsk") || UserDefaults.standard.string(forKey: "ask") != nil {
-                path = ["ask"]
-            }
-            if let search = UserDefaults.standard.string(forKey: "search") { query = search }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            model.scenePhaseChanged(phase)
-            if phase == .active { Task { await model.refreshAll() } }
+            // Test hooks: `-openDay 2018-03-30` opens that day; `-search ramen` runs a search.
+            if let day = UserDefaults.standard.string(forKey: "openDay") { path = [.day(day)] }
+            if let search = UserDefaults.standard.string(forKey: "search") { path = [.search(search)] }
         }
     }
 
-    private var accessSection: some View {
-        Section("Photo access") {
-            Text(accessText)
-            if model.access == .notDetermined {
-                Button("Allow access") { Task { await model.requestAccess() } }
-            } else {
-                Button("Open Settings") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+    private var header: some View {
+        HStack(alignment: .center, spacing: 4) {
+            Text("Rollcall")
+                .font(Theme.serif(.largeTitle, bold: true))
+                .foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+                .onLongPressGesture(minimumDuration: 1.2) { model.showingDeveloper = true }
+            Spacer()
+            Button { path = [.search("")] } label: { CircleIcon(symbol: "magnifyingglass") }
+                .accessibilityLabel("Search")
+            Button { showingDatePicker = true } label: { CircleIcon(symbol: "calendar") }
+                .accessibilityLabel("Go to a day")
+                .disabled(model.days.isEmpty)
+        }
+        .padding(.top, 8)
+    }
+
+    private var askBox: some View {
+        Button { model.openAsk() } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "sparkles")
+                    .foregroundStyle(Theme.clay)
+                    .accessibilityHidden(true)
+                Text("Ask your camera roll anything")
+                    .font(Theme.serif(.body, italic: true))
+                    .foregroundStyle(Theme.ink2)
+                Spacer(minLength: 4)
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(Theme.onClay)
+                    .frame(width: 40, height: 40)
+                    .background(Theme.clayFill, in: Circle())
+                    .accessibilityHidden(true)
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 8)
+            .frame(minHeight: 56)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.hair, lineWidth: 1))
+            .shadow(color: Color(hex: 0x502E10).opacity(0.12), radius: 10, y: 6)
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("Ask your camera roll anything")
+    }
+
+    /// One quiet line about what's happening in the background, if anything.
+    private var statusLine: String? {
+        if let p = model.syncProgress {
+            return "Reading your library… \(p.done.formatted()) of \(p.total.formatted())"
+        }
+        if model.describing, let s = model.captionStats {
+            return "Getting to know your photos… \(s.cameraDone.formatted()) of \(s.cameraTotal.formatted())"
+        }
+        if let error = model.lastError { return error }
+        return nil
+    }
+
+    // MARK: Days
+
+    @ViewBuilder private var days: some View {
+        if model.days.isEmpty {
+            if model.stats != nil && model.syncProgress == nil {
+                EmptyPage(title: "No photos yet",
+                          message: "Your days will fill this book once there are photos with a date on this phone.")
+            }
+        } else {
+            LazyVStack(alignment: .leading, spacing: 26) {
+                ForEach(yearGroups, id: \.year) { group in
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionTitle(String(group.year))
+                        VStack(spacing: 0) {
+                            ForEach(Array(group.days.enumerated()), id: \.element.id) { index, day in
+                                if index > 0 { Hairline().padding(.leading, 16) }
+                                NavigationLink(value: Route.day(day.id)) { DayLine(day: day) }
+                                    .buttonStyle(PressStyle())
+                            }
+                        }
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                            .strokeBorder(Theme.hair, lineWidth: 1))
+                    }
                 }
             }
         }
+    }
+
+    private var yearGroups: [(year: Int, days: [DaySummary])] {
+        var groups: [(year: Int, days: [DaySummary])] = []
+        for day in model.days {  // newest first
+            let year = Calendar.current.component(.year, from: day.date)
+            if groups.last?.year == year {
+                groups[groups.count - 1].days.append(day)
+            } else {
+                groups.append((year, [day]))
+            }
+        }
+        return groups
+    }
+
+    // MARK: Access
+
+    private var accessPage: some View {
+        EmptyPage(title: "Your photos, remembered", message: accessText, symbol: "photo.on.rectangle.angled") {
+            if model.access == .notDetermined {
+                Button("Allow photo access") { Task { await model.requestAccess() } }
+                    .buttonStyle(ClayButtonStyle())
+            } else if model.access != .restricted {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+                .buttonStyle(ClayButtonStyle())
+            }
+        }
+        .padding(.top, 40)
     }
 
     private var accessText: String {
         switch model.access {
-        case .notDetermined: return "Rollcall needs Full Access to your photos to index them."
-        case .limited: return "Only some photos are shared. Rollcall needs Full Access."
-        case .denied: return "Access is off. Turn on Full Access in Settings."
-        case .restricted: return "Photo access is restricted on this device."
-        default: return "Full access"
-        }
-    }
-
-    private var askSection: some View {
-        Section {
-            NavigationLink(value: "ask") {
-                Label("Ask about your photos", systemImage: "bubble.left.and.text.bubble.right")
-            }
-        }
-    }
-
-    private var describeSection: some View {
-        Section {
-            NavigationLink(value: "describe") {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("Described")
-                        Spacer()
-                        if model.describing { ProgressView().controlSize(.small) }
-                        if let s = model.captionStats {
-                            Text("\(s.cameraDone.formatted()) of \(s.cameraTotal.formatted())")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    if let status = model.batchStatus {
-                        Text(status).font(.caption).foregroundStyle(.secondary)
-                    } else if model.describing, let last = model.describeProgress.lastCaption {
-                        Text(last).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    } else if !model.hasAPIKey {
-                        Text("Add a Claude API key to describe photos").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            }
-        } header: {
-            Text("Descriptions")
-        }
-    }
-
-    private var indexSection: some View {
-        Section {
-            if let p = model.syncProgress {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("\(p.phase)… \(p.done.formatted()) of \(p.total.formatted())")
-                        .font(.subheadline)
-                    ProgressView(value: Double(p.done), total: Double(max(p.total, 1)))
-                }
-            }
-            if let s = model.stats {
-                LabeledContent("Photos", value: s.photos.formatted())
-                LabeledContent("Videos", value: s.videos.formatted())
-                LabeledContent("Screenshots", value: s.screenshots.formatted())
-                LabeledContent("With a location", value: s.withLocation.formatted())
-                LabeledContent("Days", value: s.days.formatted())
-                LabeledContent("Places named") {
-                    HStack(spacing: 6) {
-                        if model.naming && s.placesNamed < s.places { ProgressView().controlSize(.small) }
-                        Text("\(s.placesNamed.formatted()) of \(s.places.formatted())")
-                    }
-                }
-                if let oldest = s.oldest, let newest = s.newest {
-                    LabeledContent("Spans", value: "\(oldest.formatted(.dateTime.month(.abbreviated).year())) – \(newest.formatted(.dateTime.month(.abbreviated).year()))")
-                }
-            }
-            if let error = model.lastError {
-                Text(error).font(.footnote).foregroundStyle(.red)
-            }
-        } header: {
-            Text("Index")
+        case .notDetermined: "Rollcall reads every photo on this phone so you can ask about where you've been and what you did."
+        case .limited: "Only some photos are shared with Rollcall. Choose Full Access so it can remember everything."
+        case .denied: "Photo access is off. Turn on Full Access in Settings to start."
+        default: "Photo access is restricted on this phone."
         }
     }
 }
 
-private struct DayRow: View {
+/// A day as a line in the book: the date, then where it was.
+private struct DayLine: View {
     let day: DaySummary
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(day.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year()))
-                if !day.cities.isEmpty {
-                    Text(day.cities.joined(separator: " · "))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(day.date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+                    .font(Theme.serif(.headline, bold: true))
+                    .foregroundStyle(Theme.ink)
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.ink2)
+                    .lineLimit(1)
             }
-            Spacer()
-            Text(day.count.formatted())
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.ink2)
+                .accessibilityHidden(true)
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var detail: String {
+        let count = day.count == 1 ? "1 photo" : "\(day.count.formatted()) photos"
+        return day.cities.isEmpty ? count : day.cities.joined(separator: " · ") + " · " + count
     }
 }
 
@@ -190,21 +216,26 @@ private struct DateJumpSheet: View {
 
     var body: some View {
         NavigationStack {
-            DatePicker("Day", selection: $date, in: ...Date(), displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .padding()
-                .navigationTitle("Go to a day")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Go") {
-                            dismiss()
-                            go()
-                        }
+            VStack {
+                DatePicker("Day", selection: $date, in: ...Date(), displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .card(padding: 8)
+                    .padding(Theme.pad)
+                Spacer()
+            }
+            .paper()
+            .navigationTitle("Go to a day")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Go") {
+                        dismiss()
+                        go()
                     }
                 }
-            Spacer()
+            }
         }
+        .presentationDetents([.large])
     }
 }
