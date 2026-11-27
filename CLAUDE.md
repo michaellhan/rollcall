@@ -14,7 +14,8 @@ no TestFlight, no server push. See README.md for the plan.
   `calm xcodebuild test -project Rollcall.xcodeproj -scheme Rollcall -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build/dd`
 - Run without the panel: `xcrun simctl install booted build/dd/Build/Products/Debug-iphonesimulator/Rollcall.app`,
   `xcrun simctl privacy booted grant photos com.mhan.rollcall`, `xcrun simctl launch booted com.mhan.rollcall`,
-  `xcrun simctl io booted screenshot out.png`. Add `-openDay YYYY-MM-DD` to the launch to open a day screen.
+  `xcrun simctl io booted screenshot out.png`. Add `-openDay YYYY-MM-DD` to the launch to open a day screen,
+  `-openDescribe 1` for the Describe screen, or `-search WORDS` to run a search.
 - The index lives in the app's `Library/Application Support/rollcall.sqlite`
   (`xcrun simctl get_app_container booted com.mhan.rollcall data`); inspect it with `sqlite3`.
 
@@ -25,4 +26,11 @@ no TestFlight, no server push. See README.md for the plan.
 - `Index/Indexer.swift`: mirrors PhotoKit metadata into `photos` (full diff by modification date each launch).
 - `Index/PlaceNamer.swift`: reverse-geocodes ~200 m grid cells (`places`), throttled for Apple's rate limit.
 - `Data/Stop.swift`: groups a day's photos into stops. `Views/`: home timeline, day screen, photo viewer.
+- `Describe/`: `ClaudeClient` (raw URLSession to the Messages API, structured JSON output, effort low,
+  server-side refusal fallback on Opus/Sonnet), `Captioner` (4 requests at a time, retries 429/5xx, stops the
+  run on a bad key or rejected request), `ScreenshotReader` + `TextReader` (Vision OCR), `Keychain` (the key).
+  Token usage per model lives in the `usage` table; prices are in `CaptionModel`.
+- The owner pastes their own API key in the app; never enter one yourself. Calls to the API can't be tested
+  without it, so `ClaudeClient.parse`/`error` and the request body are unit-tested instead.
+- The model is the owner's choice (default Opus 5.5). Don't switch it to save money.
 - Upserts must only touch metadata columns, so later columns (captions, OCR) survive re-indexing.

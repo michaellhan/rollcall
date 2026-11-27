@@ -7,22 +7,33 @@ struct HomeView: View {
     @State private var path: [String] = []
     @State private var jumpDate = Date()
     @State private var showingDatePicker = false
+    @State private var query = ""
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                if model.access != .authorized { accessSection }
-                indexSection
-                if !model.days.isEmpty {
-                    Section("Days") {
-                        ForEach(model.days) { day in
-                            NavigationLink(value: day.id) { DayRow(day: day) }
+            Group {
+                if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                    List {
+                        if model.access != .authorized { accessSection }
+                        indexSection
+                        describeSection
+                        if !model.days.isEmpty {
+                            Section("Days") {
+                                ForEach(model.days) { day in
+                                    NavigationLink(value: day.id) { DayRow(day: day) }
+                                }
+                            }
                         }
                     }
+                } else {
+                    SearchResults(query: query)
                 }
             }
+            .searchable(text: $query, prompt: "Food, places, text in screenshots…")
             .navigationTitle("Rollcall")
-            .navigationDestination(for: String.self) { DayView(day: $0) }
+            .navigationDestination(for: String.self) { value in
+                if value == "describe" { DescribeView() } else { DayView(day: value) }
+            }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button { showingDatePicker = true } label: { Label("Go to a day", systemImage: "calendar") }
@@ -40,8 +51,12 @@ struct HomeView: View {
             await model.refreshAll()
             // Test hook: `simctl launch <device> com.mhan.rollcall -openDay 2018-03-30`
             if let day = UserDefaults.standard.string(forKey: "openDay") { path = [day] }
+            // `-openDescribe 1` opens the Describe screen; `-search ramen` runs a search.
+            if UserDefaults.standard.bool(forKey: "openDescribe") { path = ["describe"] }
+            if let search = UserDefaults.standard.string(forKey: "search") { query = search }
         }
         .onChange(of: scenePhase) { _, phase in
+            model.scenePhaseChanged(phase)
             if phase == .active { Task { await model.refreshAll() } }
         }
     }
@@ -66,6 +81,31 @@ struct HomeView: View {
         case .denied: return "Access is off. Turn on Full Access in Settings."
         case .restricted: return "Photo access is restricted on this device."
         default: return "Full access"
+        }
+    }
+
+    private var describeSection: some View {
+        Section {
+            NavigationLink(value: "describe") {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Described")
+                        Spacer()
+                        if model.describing { ProgressView().controlSize(.small) }
+                        if let s = model.captionStats {
+                            Text("\(s.cameraDone.formatted()) of \(s.cameraTotal.formatted())")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if model.describing, let last = model.describeProgress.lastCaption {
+                        Text(last).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    } else if !model.hasAPIKey {
+                        Text("Add a Claude API key to describe photos").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        } header: {
+            Text("Descriptions")
         }
     }
 

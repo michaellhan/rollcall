@@ -49,6 +49,32 @@ actor Database {
                 """)
             try db.setUserVersion(1)
         }
+        if try db.userVersion() < 2 {
+            // Descriptions. Claude fills caption..venue for camera photos; Vision fills ocr for screenshots.
+            try db.exec("""
+                ALTER TABLE photos ADD COLUMN caption TEXT;
+                ALTER TABLE photos ADD COLUMN tags TEXT;
+                ALTER TABLE photos ADD COLUMN food TEXT;
+                ALTER TABLE photos ADD COLUMN is_food INTEGER;
+                ALTER TABLE photos ADD COLUMN people INTEGER;
+                ALTER TABLE photos ADD COLUMN setting TEXT;
+                ALTER TABLE photos ADD COLUMN venue TEXT;
+                ALTER TABLE photos ADD COLUMN photo_text TEXT;
+                ALTER TABLE photos ADD COLUMN ocr TEXT;
+                ALTER TABLE photos ADD COLUMN described_at REAL;
+                ALTER TABLE photos ADD COLUMN described_by TEXT;
+                ALTER TABLE photos ADD COLUMN describe_error TEXT;
+                ALTER TABLE photos ADD COLUMN describe_attempts INTEGER NOT NULL DEFAULT 0;
+                CREATE INDEX photos_described ON photos(described_at);
+                CREATE TABLE usage(
+                    model TEXT PRIMARY KEY,
+                    requests INTEGER NOT NULL DEFAULT 0,
+                    input_tokens INTEGER NOT NULL DEFAULT 0,
+                    output_tokens INTEGER NOT NULL DEFAULT 0
+                );
+                """)
+            try db.setUserVersion(2)
+        }
     }
 
     // MARK: Meta
@@ -210,5 +236,160 @@ actor Database {
             out[place.key] = place
         }
         return out
+    }
+
+    // MARK: Descriptions
+
+    private static let placeColumns = "pl.name, pl.street, pl.neighborhood, pl.city, pl.region, pl.country, pl.area"
+
+    private static func placeName(_ r: Row, from i: Int32) -> PlaceName? {
+        guard (i..<(i + 7)).contains(where: { !r.isNull($0) }) else { return nil }
+        return PlaceName(name: r.optionalText(i), street: r.optionalText(i + 1), neighborhood: r.optionalText(i + 2),
+                         city: r.optionalText(i + 3), region: r.optionalText(i + 4), country: r.optionalText(i + 5),
+                         area: r.optionalText(i + 6))
+    }
+
+    /// Camera photos and videos Claude hasn't described yet, newest first.
+    func photosNeedingCaptions(limit: Int, excluding: Set<String> = []) throws -> [CaptionJob] {
+        try db.query("""
+            SELECT ph.id, ph.taken_at, ph.media, \(Self.placeColumns)
+            FROM photos ph LEFT JOIN places pl ON pl.key = ph.place_key
+            WHERE ph.is_screenshot = 0 AND ph.described_at IS NULL AND ph.describe_attempts < 3
+            ORDER BY ph.taken_at DESC
+            LIMIT ?
+            """, [limit + excluding.count]) { r in
+            CaptionJob(id: r.text(0), takenAt: r.date(1), isVideo: r.int(2) == 2, place: Self.placeName(r, from: 3))
+        }.filter { !excluding.contains($0.id) }.prefix(limit).map { $0 }
+    }
+
+    /// Screenshots whose text hasn't been read yet, newest first.
+    func screenshotsNeedingText(limit: Int) throws -> [String] {
+        try db.query("""
+            SELECT id FROM photos
+            WHERE is_screenshot = 1 AND described_at IS NULL AND describe_attempts < 3
+            ORDER BY taken_at DESC LIMIT ?
+            """, [limit]) { $0.text(0) }
+    }
+
+    /// Saves Claude's description and adds the request's tokens to the running total for that model.
+    func saveCaption(_ id: String, _ d: PhotoDescription, model: String, usage: TokenUsage) throws {
+        try db.transaction {
+            try db.run("""
+                UPDATE photos SET caption = ?, tags = ?, food = ?, is_food = ?, people = ?, setting = ?, venue = ?,
+                                  photo_text = ?, described_at = ?, described_by = ?, describe_error = NULL
+                WHERE id = ?
+                """, [d.caption, d.tags.joined(separator: ", "), d.food.joined(separator: ", "), d.isFood, d.people,
+                      d.setting.nilIfBlank, d.venue.nilIfBlank, d.text.nilIfBlank, Date(), model, id])
+            try addUsage(model: model, usage: usage)
+        }
+    }
+
+    /// Records a photo Claude declined to describe, so it isn't sent again.
+    func saveRefusal(_ id: String, model: String, usage: TokenUsage) throws {
+        try db.transaction {
+            try db.run("""
+                UPDATE photos SET described_at = ?, described_by = ?, describe_error = 'declined' WHERE id = ?
+                """, [Date(), model, id])
+            try addUsage(model: model, usage: usage)
+        }
+    }
+
+    func saveScreenshotText(_ id: String, _ text: String) throws {
+        try db.run("""
+            UPDATE photos SET ocr = ?, described_at = ?, described_by = 'vision', describe_error = NULL WHERE id = ?
+            """, [text.nilIfBlank, Date(), id])
+    }
+
+    /// A photo that couldn't be loaded or described; given up on after 3 tries.
+    func markDescribeFailed(_ id: String, _ error: String) throws {
+        try db.run("""
+            UPDATE photos SET describe_attempts = describe_attempts + 1, describe_error = ? WHERE id = ?
+            """, [error, id])
+    }
+
+    private func addUsage(model: String, usage: TokenUsage) throws {
+        try db.run("""
+            INSERT INTO usage(model, requests, input_tokens, output_tokens) VALUES(?, 1, ?, ?)
+            ON CONFLICT(model) DO UPDATE SET requests = requests + 1,
+                input_tokens = input_tokens + excluded.input_tokens,
+                output_tokens = output_tokens + excluded.output_tokens
+            """, [model, usage.input, usage.output])
+    }
+
+    func usage() throws -> [String: ModelUsage] {
+        var out: [String: ModelUsage] = [:]
+        for u in try db.query("SELECT model, requests, input_tokens, output_tokens FROM usage", [], {
+            ModelUsage(model: $0.text(0), requests: $0.int(1), inputTokens: $0.int(2), outputTokens: $0.int(3))
+        }) {
+            out[u.model] = u
+        }
+        return out
+    }
+
+    func captionStats() throws -> CaptionStats {
+        var s = CaptionStats()
+        _ = try db.query("""
+            SELECT SUM(is_screenshot = 0), SUM(is_screenshot = 0 AND described_at IS NOT NULL),
+                   SUM(is_screenshot = 0 AND described_at IS NULL AND describe_attempts >= 3),
+                   SUM(is_screenshot = 1), SUM(is_screenshot = 1 AND described_at IS NOT NULL)
+            FROM photos
+            """) { r in
+            s.cameraTotal = r.int(0)
+            s.cameraDone = r.int(1)
+            s.cameraFailed = r.int(2)
+            s.screenshotTotal = r.int(3)
+            s.screenshotDone = r.int(4)
+        }
+        return s
+    }
+
+    func description(of id: String) throws -> StoredDescription? {
+        try db.query("""
+            SELECT caption, tags, food, venue, photo_text, ocr, described_by, describe_error
+            FROM photos WHERE id = ?
+            """, [id]) { r in
+            StoredDescription(caption: r.optionalText(0), tags: r.optionalText(1), food: r.optionalText(2),
+                              venue: r.optionalText(3), photoText: r.optionalText(4), ocr: r.optionalText(5),
+                              describedBy: r.optionalText(6), error: r.optionalText(7))
+        }.first
+    }
+
+    /// The most recently described photos, to eyeball caption quality.
+    func recentCaptions(limit: Int) throws -> [(DayPhoto, String)] {
+        try db.query("""
+            SELECT id, taken_at, lat, lon, place_key, media, is_screenshot, caption FROM photos
+            WHERE caption IS NOT NULL ORDER BY described_at DESC LIMIT ?
+            """, [limit]) { r in
+            (DayPhoto(id: r.text(0), takenAt: r.date(1), lat: r.optionalDouble(2), lon: r.optionalDouble(3),
+                      placeKey: r.optionalText(4), media: r.int(5), isScreenshot: r.int(6) != 0), r.text(7))
+        }
+    }
+
+    /// Photos whose description, tags, food, text or place match every word of `query`, newest first.
+    func search(_ query: String, limit: Int = 300) throws -> [DayPhoto] {
+        let words = query.lowercased().split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        guard !words.isEmpty else { return [] }
+        let haystack = """
+            LOWER(COALESCE(ph.caption, '') || ' ' || COALESCE(ph.tags, '') || ' ' || COALESCE(ph.food, '') || ' ' ||
+                  COALESCE(ph.setting, '') || ' ' || COALESCE(ph.venue, '') || ' ' || COALESCE(ph.photo_text, '') ||
+                  ' ' || COALESCE(ph.ocr, '') || ' ' || COALESCE(pl.name, '') || ' ' || COALESCE(pl.street, '') ||
+                  ' ' || COALESCE(pl.neighborhood, '') || ' ' || COALESCE(pl.city, '') || ' ' ||
+                  COALESCE(pl.region, '') || ' ' || COALESCE(pl.country, '') || ' ' || COALESCE(pl.area, ''))
+            """
+        let conditions = words.map { _ in "\(haystack) LIKE ? ESCAPE '\\'" }.joined(separator: " AND ")
+        let args: [Any?] = words.map { word in
+            let escaped = word.replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "%", with: "\\%").replacingOccurrences(of: "_", with: "\\_")
+            return "%\(escaped)%"
+        } + [limit]
+        return try db.query("""
+            SELECT ph.id, ph.taken_at, ph.lat, ph.lon, ph.place_key, ph.media, ph.is_screenshot
+            FROM photos ph LEFT JOIN places pl ON pl.key = ph.place_key
+            WHERE \(conditions)
+            ORDER BY ph.taken_at DESC LIMIT ?
+            """, args) { r in
+            DayPhoto(id: r.text(0), takenAt: r.date(1), lat: r.optionalDouble(2), lon: r.optionalDouble(3),
+                     placeKey: r.optionalText(4), media: r.int(5), isScreenshot: r.int(6) != 0)
+        }
     }
 }

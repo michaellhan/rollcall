@@ -1,0 +1,158 @@
+import SwiftUI
+
+/// API key, model choice, cost and progress for describing photos with Claude.
+struct DescribeView: View {
+    @Environment(AppModel.self) private var model
+    @State private var keyField = ""
+    @State private var confirmingAll = false
+    @State private var recent: [(DayPhoto, String)] = []
+    @State private var selected: DayPhoto?
+
+    var body: some View {
+        @Bindable var model = model
+        Form {
+            keySection
+            Section {
+                Picker("Model", selection: $model.captionModel) {
+                    ForEach(CaptionModel.allCases) { m in
+                        VStack(alignment: .leading) {
+                            Text(m.name)
+                            Text("\(dollars(model.costPerPhoto(m).cost * 1000)) per 1,000 photos")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .tag(m)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                .disabled(model.describing)
+            } header: {
+                Text("Model")
+            } footer: {
+                Text("Per-photo prices are estimates until a few photos are described with that model; then they use what was actually spent. Photos are shrunk to 768 pixels before sending.")
+            }
+            progressSection
+            actionSection
+            if !recent.isEmpty {
+                Section("Latest descriptions") {
+                    ForEach(recent, id: \.0.id) { photo, caption in
+                        HStack(alignment: .top, spacing: 12) {
+                            PhotoThumb(photo: photo)
+                                .frame(width: 64, height: 64)
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                            Text(caption).font(.subheadline)
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture { selected = photo }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Describe photos")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: model.captionStats) {
+            recent = (try? await model.db?.recentCaptions(limit: 8)) ?? []
+        }
+        .fullScreenCover(item: $selected) { photo in
+            PhotoViewer(photo: photo, place: photo.placeKey.flatMap { model.places[$0] })
+        }
+        .confirmationDialog("Describe every photo?", isPresented: $confirmingAll, titleVisibility: .visible) {
+            Button("Describe \(remaining.formatted()) photos") { model.startDescribing() }
+        } message: {
+            Text("About \(dollars(estimate)) with \(model.captionModel.name), charged to your Anthropic account. Keep the app open and the phone plugged in; you can pause any time.")
+        }
+    }
+
+    private var remaining: Int { model.captionStats?.cameraRemaining ?? 0 }
+    private var estimate: Double { Double(remaining) * model.costPerPhoto(model.captionModel).cost }
+
+    @ViewBuilder private var keySection: some View {
+        Section {
+            if model.hasAPIKey {
+                LabeledContent("Anthropic API key", value: "Saved")
+                Button("Remove key", role: .destructive) { model.saveAPIKey(nil) }
+                    .disabled(model.describing)
+            } else {
+                SecureField("Paste your API key", text: $keyField)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Save key") {
+                    model.saveAPIKey(keyField)
+                    keyField = ""
+                }
+                .disabled(keyField.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        } header: {
+            Text("Claude")
+        } footer: {
+            Text("Create a key at console.anthropic.com. It's kept in this phone's Keychain and only sent to Anthropic.")
+        }
+    }
+
+    @ViewBuilder private var progressSection: some View {
+        if let s = model.captionStats {
+            Section("Progress") {
+                VStack(alignment: .leading, spacing: 6) {
+                    LabeledContent("Photos described", value: "\(s.cameraDone.formatted()) of \(s.cameraTotal.formatted())")
+                    ProgressView(value: Double(s.cameraDone), total: Double(max(s.cameraTotal, 1)))
+                }
+                LabeledContent("Left to describe") {
+                    Text(remaining == 0 ? "None" : "\(remaining.formatted()) · about \(dollars(estimate))")
+                }
+                LabeledContent("Spent so far", value: dollars(model.totalSpent))
+                ForEach(model.usage.values.sorted { $0.model < $1.model }, id: \.model) { u in
+                    LabeledContent(CaptionModel(rawValue: u.model)?.name ?? u.model) {
+                        Text("\(u.requests.formatted()) photos · \(dollars(u.cost))")
+                    }
+                    .font(.footnote)
+                }
+                if s.cameraFailed > 0 {
+                    LabeledContent("Couldn't describe", value: s.cameraFailed.formatted())
+                }
+                LabeledContent("Screenshot text read") {
+                    HStack(spacing: 6) {
+                        if model.readingScreenshots && s.screenshotDone < s.screenshotTotal {
+                            ProgressView().controlSize(.small)
+                        }
+                        Text("\(s.screenshotDone.formatted()) of \(s.screenshotTotal.formatted())")
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var actionSection: some View {
+        Section {
+            if model.describing {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    VStack(alignment: .leading, spacing: 2) {
+                        let p = model.describeProgress
+                        Text("Describing… \(p.described.formatted()) done this run")
+                        if let waiting = model.describeWaiting {
+                            Text(waiting).font(.caption).foregroundStyle(.orange)
+                        } else if let last = p.lastCaption {
+                            Text(last).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                    }
+                }
+                Button("Pause") { model.pauseDescribing() }
+            } else {
+                Button("Try 5 photos") { model.startDescribing(limit: 5) }
+                    .disabled(!model.hasAPIKey || remaining == 0)
+                Button("Describe all \(remaining.formatted()) photos") { confirmingAll = true }
+                    .disabled(!model.hasAPIKey || remaining == 0)
+            }
+            if let error = model.describeError {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+        } footer: {
+            Text("Newest photos go first. Screenshots are read on the phone for free instead.")
+        }
+    }
+}
+
+func dollars(_ amount: Double) -> String {
+    amount.formatted(.currency(code: "USD").precision(.fractionLength(amount < 10 ? 2 : 0)))
+}

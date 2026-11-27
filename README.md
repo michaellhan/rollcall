@@ -10,7 +10,13 @@ Built only for my own phone (free Apple ID, no App Store).
 
 Step 1 works: the app indexes every photo's date, place and type into an on-device SQLite file, names the
 places, and shows a timeline of days. Each day opens to a map of where you went and your stops in order, each
-with its photos. Steps 2–4 are next.
+with its photos.
+
+Step 2 has started: with your own Anthropic API key pasted into the app (Descriptions → Describe photos),
+it sends each camera photo, shrunk to 768 px, to Claude for a caption, tags, food, setting, venue and
+visible text, and shows what it has spent and what the rest will cost. Screenshots are read on the phone with
+Vision for free. Search (pull down on the home screen) matches descriptions, food, screenshot text and place
+names. Restaurant lookup and step 3 are next.
 
 ## Plan
 
@@ -18,7 +24,7 @@ with its photos. Steps 2–4 are next.
    screenshot, selfie) into a local database. Turn locations into place names, grouping nearby photos so
    the geocoder isn't called once per photo.
    This alone answers "where was I on X".
-2. **Describe (Claude).** Send each camera photo, shrunk, to Claude for a short description and tags
+2. **Describe (Claude). Captions and screenshot text done; restaurant lookup next.** Send each camera photo, shrunk, to Claude for a short description and tags
    (food, people, place type, objects); for food photos, look up the restaurant at that spot. Read
    screenshot text on the phone with Vision instead. Runs as a
    long first pass while the app is open and charging, then only on new photos.
