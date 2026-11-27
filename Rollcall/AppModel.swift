@@ -448,8 +448,10 @@ final class AppModel {
     var chatCost: Double { chat.compactMap(\.answer?.cost).reduce(0, +) }
 
     /// Opens the Ask tab with the field focused, or asks `question` right away.
-    func openAsk(_ question: String? = nil) {
-        tab = .ask
+    /// Gets the chat ready for a page that was just opened: asks `question` in a fresh chat, or with none,
+    /// focuses the field. The page itself is pushed by whoever asked (see `Route.ask`), so swiping back
+    /// returns there.
+    func startAsk(_ question: String? = nil) {
         if let question {
             if asking { return }
             if !chat.isEmpty { newChat() }

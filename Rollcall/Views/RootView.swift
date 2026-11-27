@@ -44,6 +44,7 @@ enum Route: Hashable {
     case search(String)
     case insight(String)  // Insight.id
     case insights
+    case ask(String?)  // a question to ask now, or nil to start typing
 }
 
 extension View {
@@ -56,6 +57,7 @@ extension View {
             case .search(let query): SearchView(initial: query)
             case .insight(let id): InsightView(id: id)
             case .insights: InsightsListView()
+            case .ask(let question): AskPage(question: question)
             }
         }
     }

@@ -53,6 +53,8 @@ struct HomeView: View {
             // Test hooks: `-openDay 2018-03-30` opens that day; `-search ramen` runs a search.
             if let day = UserDefaults.standard.string(forKey: "openDay") { path = [.day(day)] }
             if let search = UserDefaults.standard.string(forKey: "search") { path = [.search(search)] }
+            // `-pushAsk 1` pushes Ask from Home ready to type; `-pushAsk "QUESTION"` pushes it and asks.
+            if let ask = UserDefaults.standard.string(forKey: "pushAsk") { path = [.ask(ask == "1" ? nil : ask)] }
         }
         .onChange(of: model.insights.count, initial: true) { _, count in
             // Test hook: `-openInsight 1` opens the first insight once they're computed.
@@ -81,7 +83,7 @@ struct HomeView: View {
     }
 
     private var askBox: some View {
-        Button { model.openAsk() } label: {
+        NavigationLink(value: Route.ask(nil)) {
             HStack(spacing: 10) {
                 Image(systemName: "sparkles")
                     .foregroundStyle(Theme.clay)
@@ -147,7 +149,7 @@ struct HomeView: View {
                 SectionTitle("Ask it")
                 FlowLayout(spacing: 8) {
                     ForEach(model.askSuggestions, id: \.self) { question in
-                        Button(question) { model.openAsk(question) }
+                        NavigationLink(question, value: Route.ask(question))
                             .buttonStyle(ChipStyle())
                     }
                 }

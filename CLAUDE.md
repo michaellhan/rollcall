@@ -18,7 +18,9 @@ no TestFlight, no server push. See README.md for the plan.
   `-openDescribe 1` for the hidden developer menu (describing, model, spending, API key), `-openAsk 1` for the chat
   (`-openChat ID` to open a saved one), `-ask "QUESTION"` to ask one, `-search WORDS` to run a search,
   `-openTab home|ask|places|stories` for a tab, `-openStory YYYY-MM-DD` for a day's story (writes it if missing and a key is set), or
-  `-openInsight N` for Home's Nth insight.
+  `-openInsight N` for Home's Nth insight, or `-pushAsk 1` to push Ask onto Home ready to type (`-pushAsk "QUESTION"` asks it).
+- Every "ask" entry point outside the Ask tab pushes `Route.ask` (an `AskPage`) onto the current stack, so
+  swiping back returns where the user was; don't switch tabs for it.
 - On the phone, the developer menu opens by long-pressing the "Rollcall" title on Home.
 - The index lives in the app's `Library/Application Support/rollcall.sqlite`
   (`xcrun simctl get_app_container booted com.mhan.rollcall data`); inspect it with `sqlite3`.

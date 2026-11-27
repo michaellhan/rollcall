@@ -3,6 +3,8 @@ import SwiftUI
 /// Chat with Claude about the photo library. Claude searches the on-device index with tools and answers in
 /// words, with the photos that prove it underneath as prints.
 struct AskView: View {
+    /// True when pushed onto another screen (`AskPage`) rather than shown as the Ask tab.
+    var pushed = false
     @Environment(AppModel.self) private var model
     @State private var draft = ""
     @State private var selected: DayPhoto?
@@ -33,6 +35,8 @@ struct AskView: View {
                 .animation(Theme.ease, value: model.chat)
             }
             .scrollDismissesKeyboard(.interactively)
+            // Tapping anywhere in the conversation puts the keyboard away.
+            .simultaneousGesture(TapGesture().onEnded { typing = false })
             .onChange(of: model.chat) {
                 if let last = model.chat.last {
                     withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
@@ -44,7 +48,8 @@ struct AskView: View {
         .navigationTitle("Ask")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            // Pushed, the leading side belongs to the back button, so both actions sit on the right.
+            ToolbarItemGroup(placement: pushed ? .topBarTrailing : .topBarLeading) {
                 if !model.chat.isEmpty {
                     Button("New chat", systemImage: "square.and.pencil") { model.newChat() }
                         .disabled(model.asking)
@@ -65,12 +70,14 @@ struct AskView: View {
             PhotoViewer(photo: photo, place: photo.placeKey.flatMap { model.places[$0] })
         }
         .onChange(of: model.focusAsk, initial: true) { _, focus in
-            if focus {
+            // Only the Ask on screen takes the keyboard: a pushed page, or the tab while it's showing.
+            if focus, pushed || model.tab == .ask {
                 typing = true
                 model.focusAsk = false
             }
         }
         .task {
+            guard !pushed else { return }
             // Test hooks: `-openChat 3` opens saved chat 3; `-ask "where was I on 2012-08-08?"` asks one.
             let openID = UserDefaults.standard.integer(forKey: "openChat")
             if openID > 0, model.chat.isEmpty { await model.openChat(Int64(openID)) }
@@ -173,9 +180,28 @@ struct AskView: View {
     }
 
     private func send() {
-        guard !model.asking else { return }
+        guard !model.asking, !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         model.ask(draft)
         draft = ""
+        typing = false  // so the answer has the whole screen
+    }
+}
+
+/// Ask, pushed onto whatever screen asked (Home's ask box, a question chip, an insight, a place, search), so
+/// swiping back returns there even with the keyboard up. The tab bar steps aside to give the chat the room.
+struct AskPage: View {
+    let question: String?
+    @Environment(AppModel.self) private var model
+    @State private var started = false
+
+    var body: some View {
+        AskView(pushed: true)
+            .toolbar(.hidden, for: .tabBar)
+            .onAppear {
+                guard !started else { return }  // not again when coming back from a day or a story
+                started = true
+                model.startAsk(question)
+            }
     }
 }
 

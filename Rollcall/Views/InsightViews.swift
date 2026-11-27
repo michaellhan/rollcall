@@ -115,7 +115,7 @@ struct InsightView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         FlowLayout(spacing: 8) {
                             ForEach(insight.questions, id: \.self) { question in
-                                Button(question) { model.openAsk(question) }
+                                NavigationLink(question, value: Route.ask(question))
                                     .buttonStyle(ChipStyle())
                                     .disabled(!model.hasAPIKey)
                             }

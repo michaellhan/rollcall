@@ -80,7 +80,7 @@ struct SearchView: View {
     }
 
     private var askCard: some View {
-        Button { model.openAsk(trimmed) } label: {
+        NavigationLink(value: Route.ask(trimmed)) {
             HStack(spacing: 12) {
                 Image(systemName: "sparkles")
                     .font(.title3)

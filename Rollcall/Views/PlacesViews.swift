@@ -214,7 +214,7 @@ struct VenueView: View {
                             .padding(.top, 6)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Button { model.openAsk("What do I usually do at \(venue.name)?") } label: {
+                    NavigationLink(value: Route.ask("What do I usually do at \(venue.name)?")) {
                         Label("Ask about \(venue.name)", systemImage: "sparkles")
                     }
                     .buttonStyle(ChipStyle())
