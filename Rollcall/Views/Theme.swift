@@ -262,6 +262,37 @@ struct ChipStyle: ButtonStyle {
     }
 }
 
+/// A filter chip that can be on: terracotta when selected, paper card when not.
+struct ToggleChipStyle: ButtonStyle {
+    var selected: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(selected ? .semibold : .medium))
+            .foregroundStyle(selected ? Theme.onClay : Theme.ink)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .background(selected ? Theme.clayFill : Theme.card, in: Capsule())
+            .overlay(Capsule().strokeBorder(selected ? Color.clear : Theme.hair, lineWidth: 1))
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .contentShape(Capsule())
+            .animation(.easeOut(duration: 0.15), value: selected)
+    }
+}
+
+/// A short label in spaced small capitals: a date over a title, or what kind of thing a card is.
+struct SmallCaps: View {
+    let text: String
+    var color: Color = Theme.clay
+
+    var body: some View {
+        Text(text.uppercased())
+            .font(.caption.weight(.semibold))
+            .tracking(1.3)
+            .foregroundStyle(color)
+    }
+}
+
 /// The round send button used by every ask field.
 struct SendButton: View {
     var size: CGFloat = 44

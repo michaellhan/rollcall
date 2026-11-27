@@ -1,122 +1,191 @@
 import SwiftUI
 
-/// Every named place the user has been, by name, with how often they go back. Not a map of GPS pins:
-/// restaurants and venues come from signs and menus Claude read, landmarks from the geocoder.
+/// Every named place the user has been, as a ranked notebook: restaurants, cafés, beaches and cities by how
+/// often they go back. Not a map of GPS pins: restaurant and venue names come from signs and menus Claude
+/// read and the nearest restaurant on the map; landmarks from the geocoder.
 struct PlacesView: View {
     @Environment(AppModel.self) private var model
     @State private var path: [Route] = []
     @State private var filter: Filter = .all
-    @State private var covers: [String: DayPhoto] = [:]
 
     enum Filter: String, CaseIterable, Identifiable {
-        case all = "All", food = "Food and drink", spots = "Spots"
+        case all = "All", restaurants = "Restaurants", cafes = "Cafés", outdoors = "Outdoors", cities = "Cities"
         var id: String { rawValue }
     }
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text("Every restaurant, café and spot you've been, by name, and how often you go back.")
-                        .font(Theme.serif(.body))
-                        .foregroundStyle(Theme.ink2)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if model.venues.isEmpty {
+                VStack(alignment: .leading, spacing: 18) {
+                    header
+                    if model.venues.isEmpty && model.cities.isEmpty {
                         EmptyPage(title: "No places yet",
                                   message: "Places fill in as Rollcall gets to know your photos: restaurants from menus and signs, parks and landmarks from where you were.",
                                   symbol: "fork.knife")
                     } else {
-                        Picker("Show", selection: $filter) {
-                            ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        if shown.isEmpty {
-                            Text(filter == .food ? "No restaurants or cafés yet." : "No spots yet.")
-                                .font(Theme.serif(.body, italic: true))
-                                .foregroundStyle(Theme.ink2)
-                                .padding(.top, 8)
-                        }
-                        LazyVStack(spacing: 0) {
-                            ForEach(Array(shown.enumerated()), id: \.element.id) { index, venue in
-                                if index > 0 { Hairline().padding(.leading, 86) }
-                                NavigationLink(value: Route.venue(venue.id)) {
-                                    VenueRow(venue: venue, cover: venue.lastVisit.flatMap { covers[$0.coverID] })
-                                }
-                                .buttonStyle(PressStyle())
-                            }
-                        }
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                            .strokeBorder(Theme.hair, lineWidth: 1))
-                        .animation(Theme.ease, value: filter)
+                        chips
+                        list
+                        Text("Names come from signs and receipts in your photos, and the nearest restaurant on the map.")
+                            .font(Theme.serif(.callout))
+                            .foregroundStyle(Theme.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .card(padding: 16, radius: 18)
+                            .padding(.top, 6)
                     }
                 }
                 .padding(.horizontal, Theme.pad)
                 .padding(.bottom, 32)
             }
             .paper()
-            .navigationTitle("Places")
+            .toolbar(.hidden, for: .navigationBar)
             .routes()
-        }
-        .task(id: model.venues.map(\.id)) {
-            let ids = model.venues.compactMap(\.lastVisit?.coverID)
-            covers = (try? await model.db?.photos(ids: ids)) ?? [:]
         }
     }
 
-    private var shown: [Venue] {
-        switch filter {
-        case .all: model.venues
-        case .food: model.venues.filter { $0.kind == .food }
-        case .spots: model.venues.filter { $0.kind != .food }
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Places")
+                .font(Theme.serif(.largeTitle, bold: true))
+                .foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(counts)
+                .font(.subheadline)
+                .foregroundStyle(Theme.ink2)
         }
+        .padding(.top, 8)
+    }
+
+    /// "128 places · 23 cities · 4 countries"
+    private var counts: String {
+        let v = model.venues.count, c = model.cities.count, k = model.countryCount
+        var parts = [v == 1 ? "1 place" : "\(v.formatted()) places", c == 1 ? "1 city" : "\(c.formatted()) cities"]
+        if k > 0 { parts.append(k == 1 ? "1 country" : "\(k) countries") }
+        return parts.joined(separator: " · ")
+    }
+
+    private var chips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(Filter.allCases) { f in
+                    Button(f.rawValue) { withAnimation(Theme.ease) { filter = f } }
+                        .buttonStyle(ToggleChipStyle(selected: filter == f))
+                        .accessibilityAddTraits(filter == f ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, Theme.pad)
+        }
+        .scrollIndicators(.hidden)
+        .padding(.horizontal, -Theme.pad)
+    }
+
+    @ViewBuilder private var list: some View {
+        if filter == .cities {
+            ranked(model.cities) { index, city in
+                NavigationLink(value: Route.day(city.lastDay)) {
+                    RankedRow(rank: index + 1, name: city.name,
+                              detail: [city.country, "last \(Self.month(city.lastDay))"].compactMap { $0 }.joined(separator: " · "),
+                              count: city.days, unit: city.days == 1 ? "day" : "days")
+                }
+            }
+        } else {
+            let shown = venues
+            if shown.isEmpty {
+                Text("No \(filter.rawValue.lowercased()) yet. More turn up as Rollcall reads your photos.")
+                    .font(Theme.serif(.body, italic: true))
+                    .foregroundStyle(Theme.ink2)
+                    .padding(.top, 4)
+            }
+            ranked(shown) { index, venue in
+                NavigationLink(value: Route.venue(venue.id)) {
+                    RankedRow(rank: index + 1, name: venue.name,
+                              detail: [venue.label, venue.city, venue.lastVisit.map { "last \(Self.month($0.day))" }]
+                                .compactMap { $0 }.joined(separator: " · "),
+                              count: venue.visits.count, unit: venue.visits.count == 1 ? "visit" : "visits")
+                }
+            }
+        }
+    }
+
+    private func ranked<Item: Identifiable, Row: View>(_ items: [Item], @ViewBuilder row: @escaping (Int, Item) -> Row) -> some View {
+        LazyVStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                if index > 0 { Hairline() }
+                row(index, item).buttonStyle(PressStyle())
+            }
+        }
+    }
+
+    private var venues: [Venue] {
+        switch filter {
+        case .all, .cities: model.venues
+        case .restaurants: model.venues.filter { $0.kind == .food && !$0.isCafe }
+        case .cafes: model.venues.filter(\.isCafe)
+        case .outdoors: model.venues.filter(\.isOutdoors)
+        }
+    }
+
+    /// "Mar 2018"
+    static func month(_ day: String) -> String {
+        DayKey.date(from: day)?.formatted(.dateTime.month(.abbreviated).year()) ?? day
     }
 }
 
-private struct VenueRow: View {
-    let venue: Venue
-    let cover: DayPhoto?
+/// A line in the notebook: the rank in terracotta, the name in serif, what and where, and how often.
+private struct RankedRow: View {
+    let rank: Int
+    let name: String
+    let detail: String
+    let count: Int
+    let unit: String
 
     var body: some View {
-        HStack(spacing: 14) {
-            Group {
-                if let cover {
-                    PrintPhoto(photo: cover, width: 46, height: 46, tilt: -2)
-                } else {
-                    Image(systemName: venue.kind == .food ? "fork.knife" : "mappin")
-                        .foregroundStyle(Theme.clay)
-                        .frame(width: 60, height: 60)
-                }
-            }
-            .frame(width: 60)
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            Text("\(rank)")
+                .font(Theme.serif(.title2, bold: true))
+                .foregroundStyle(Theme.clay)
+                .frame(minWidth: 24, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
-                Text(venue.name)
+                Text(name)
                     .font(Theme.serif(.headline, bold: true))
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                Text([venue.label, venue.city].compactMap { $0 }.joined(separator: " · "))
-                    .font(.subheadline)
+                    .lineLimit(2)
+                Text(detail)
+                    .font(.footnote)
                     .foregroundStyle(Theme.ink2)
                     .lineLimit(1)
-                if let last = venue.lastVisit, let date = DayKey.date(from: last.day) {
-                    Text("Last \(date.formatted(.dateTime.month(.abbreviated).day().year()))")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.ink2)
-                }
             }
             Spacer(minLength: 8)
-            Text(Self.visits(venue.visits.count))
-                .font(Theme.serif(.callout, bold: true))
-                .foregroundStyle(Theme.clay)
+            VStack(alignment: .trailing, spacing: 0) {
+                Text("\(count)")
+                    .font(Theme.serif(.headline, bold: true))
+                    .foregroundStyle(Theme.ink)
+                Text(unit)
+                    .font(.caption)
+                    .foregroundStyle(Theme.ink2)
+            }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.vertical, 13)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(rank). \(name), \(detail), \(count) \(unit)")
+    }
+}
+
+extension Venue {
+    /// Cafés, bakeries, coffee and tea places.
+    var isCafe: Bool {
+        let text = "\(category ?? "") \(name)".lowercased()
+        return ["cafe", "café", "bakery", "coffee", "tea house", "teahouse"].contains { text.contains($0) }
     }
 
-    static func visits(_ n: Int) -> String { n == 1 ? "Once" : "\(n) visits" }
+    /// Beaches, parks, trails, waterfalls and other places outside. Landmarks from the geocoder count too.
+    var isOutdoors: Bool {
+        if kind == .landmark { return true }
+        let text = "\(category ?? "") \(name)".lowercased()
+        return ["beach", "park", "trail", "falls", "foss", "lake", "mount", "peak", "seashore", "garden", "bay",
+                "river", "canyon", "forest", "glacier", "campground", "marina", "hiking"].contains { text.contains($0) }
+    }
 }
 
 /// One place: how often and when, with each visit leading to its day.

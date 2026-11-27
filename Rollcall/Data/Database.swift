@@ -698,6 +698,18 @@ actor Database {
 
     /// Named places the user has been: restaurants and venues Claude read from signs and menus, the nearest
     /// restaurant to food photos, and landmarks from the geocoder. Grouped by name and city, most visited first.
+    /// Every dated, located, named photo (not screenshots), oldest first: the raw material for insights.
+    func placeSightings() throws -> [PlaceSighting] {
+        try db.query("""
+            SELECT ph.id, ph.day, ph.taken_at, \(Self.placeColumns)
+            FROM photos ph JOIN places pl ON pl.key = ph.place_key
+            WHERE ph.day IS NOT NULL AND ph.is_screenshot = 0 AND pl.geocoded_at IS NOT NULL
+            ORDER BY ph.taken_at
+            """) { r in
+            PlaceSighting(photoID: r.text(0), day: r.text(1), takenAt: r.date(2), place: Self.placeName(r, from: 3))
+        }
+    }
+
     func venues() throws -> [Venue] {
         let rows = try db.query("""
             SELECT ph.id, ph.day, ph.taken_at, ph.venue, ph.restaurant, ph.restaurant_category, ph.is_food,

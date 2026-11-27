@@ -1,13 +1,16 @@
 import Photos
 import SwiftUI
 
-/// Home, for now: ask first, then every day as a line in the book. (A new home is being designed.)
+/// Home: ask first, then what Rollcall noticed about your life (a favorite place, a first, a place you
+/// haven't been back to), questions to try, and every day as a line in the book. Not "On this day".
 /// Long-press the "Rollcall" title to open the developer menu.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var path: [Route] = []
     @State private var jumpDate = Date()
     @State private var showingDatePicker = false
+    @State private var showingLibrary = false
+    @State private var openedInsightHook = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -24,7 +27,9 @@ struct HomeView: View {
                                 .padding(.horizontal, 4)
                                 .contentTransition(.opacity)
                         }
-                        days.padding(.top, 28)
+                        noticed.padding(.top, 30)
+                        askIt.padding(.top, 30)
+                        days.padding(.top, 30)
                     } else {
                         accessPage
                     }
@@ -37,6 +42,7 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await model.sync() }
             .routes()
+            .sheet(isPresented: $showingLibrary) { LibrarySheet() }
             .sheet(isPresented: $showingDatePicker) {
                 DateJumpSheet(date: $jumpDate) {
                     if let day = model.nearestDay(to: jumpDate) { path = [.day(day)] }
@@ -48,21 +54,28 @@ struct HomeView: View {
             if let day = UserDefaults.standard.string(forKey: "openDay") { path = [.day(day)] }
             if let search = UserDefaults.standard.string(forKey: "search") { path = [.search(search)] }
         }
+        .onChange(of: model.insights.count, initial: true) { _, count in
+            // Test hook: `-openInsight 1` opens the first insight once they're computed.
+            let n = UserDefaults.standard.integer(forKey: "openInsight")
+            guard !openedInsightHook, n > 0, n <= count else { return }
+            openedInsightHook = true
+            path = [.insight(model.insights[n - 1].id)]
+        }
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 4) {
-            Text("Rollcall")
-                .font(Theme.serif(.largeTitle, bold: true))
-                .foregroundStyle(Theme.ink)
-                .accessibilityAddTraits(.isHeader)
-                .onLongPressGesture(minimumDuration: 1.2) { model.showingDeveloper = true }
-            Spacer()
-            Button { path = [.search("")] } label: { CircleIcon(symbol: "magnifyingglass") }
-                .accessibilityLabel("Search")
-            Button { showingDatePicker = true } label: { CircleIcon(symbol: "calendar") }
-                .accessibilityLabel("Go to a day")
-                .disabled(model.days.isEmpty)
+        VStack(alignment: .leading, spacing: 2) {
+            SmallCaps(text: Date().formatted(.dateTime.weekday(.wide).month(.wide).day()), color: Theme.ink2)
+            HStack(alignment: .center, spacing: 4) {
+                Text("Rollcall")
+                    .font(Theme.serif(.largeTitle, bold: true))
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                    .onLongPressGesture(minimumDuration: 1.2) { model.showingDeveloper = true }
+                Spacer()
+                Button { showingLibrary = true } label: { CircleIcon(symbol: "person") }
+                    .accessibilityLabel("Your library")
+            }
         }
         .padding(.top, 8)
     }
@@ -73,7 +86,7 @@ struct HomeView: View {
                 Image(systemName: "sparkles")
                     .foregroundStyle(Theme.clay)
                     .accessibilityHidden(true)
-                Text("Ask your camera roll anything")
+                Text("Ask your camera roll anything…")
                     .font(Theme.serif(.body, italic: true))
                     .foregroundStyle(Theme.ink2)
                 Spacer(minLength: 4)
@@ -107,6 +120,41 @@ struct HomeView: View {
         return nil
     }
 
+    // MARK: Noticed
+
+    @ViewBuilder private var noticed: some View {
+        if let lead = model.insights.first {
+            let minis = Array(model.insights.dropFirst().filter { $0.kind == .first || $0.kind == .beenAWhile }.prefix(2))
+            VStack(alignment: .leading, spacing: 12) {
+                SectionTitle(title: "Rollcall noticed") {
+                    if model.insights.count > 1 { NavigationLink("More", value: Route.insights) }
+                }
+                InsightCard(insight: lead)
+                if !minis.isEmpty {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(minis) { InsightMiniCard(insight: $0) }
+                        if minis.count == 1 { Color.clear.frame(maxWidth: .infinity) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var askIt: some View {
+        if model.hasAPIKey, !model.askSuggestions.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionTitle("Ask it")
+                FlowLayout(spacing: 8) {
+                    ForEach(model.askSuggestions, id: \.self) { question in
+                        Button(question) { model.openAsk(question) }
+                            .buttonStyle(ChipStyle())
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: Days
 
     @ViewBuilder private var days: some View {
@@ -116,10 +164,19 @@ struct HomeView: View {
                           message: "Your days will fill this book once there are photos with a date on this phone.")
             }
         } else {
-            LazyVStack(alignment: .leading, spacing: 26) {
+            LazyVStack(alignment: .leading, spacing: 20) {
+                SectionTitle(title: "Your days") {
+                    HStack(spacing: 8) {
+                        Button { path = [.search("")] } label: { CircleIcon(symbol: "magnifyingglass") }
+                            .accessibilityLabel("Search")
+                        Button { showingDatePicker = true } label: { CircleIcon(symbol: "calendar") }
+                            .accessibilityLabel("Go to a day")
+                    }
+                }
                 ForEach(yearGroups, id: \.year) { group in
-                    VStack(alignment: .leading, spacing: 10) {
-                        SectionTitle(String(group.year))
+                    VStack(alignment: .leading, spacing: 8) {
+                        SmallCaps(text: String(group.year), color: Theme.ink2)
+                            .padding(.leading, 4)
                         VStack(spacing: 0) {
                             ForEach(Array(group.days.enumerated()), id: \.element.id) { index, day in
                                 if index > 0 { Hairline().padding(.leading, 16) }
@@ -237,5 +294,68 @@ private struct DateJumpSheet: View {
             }
         }
         .presentationDetents([.large])
+    }
+}
+
+/// The profile button: what Rollcall knows about the library, in plain numbers.
+private struct LibrarySheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text(summary)
+                        .font(Theme.serif(.body))
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(spacing: 0) {
+                        ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                            if index > 0 { Hairline() }
+                            HStack {
+                                Text(row.0).foregroundStyle(Theme.ink)
+                                Spacer()
+                                Text(row.1).font(Theme.serif(.body, bold: true)).foregroundStyle(Theme.ink)
+                            }
+                            .padding(.vertical, 12)
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                        .strokeBorder(Theme.hair, lineWidth: 1))
+                    if let s = model.captionStats, s.cameraTotal > 0, s.cameraDone < s.cameraTotal {
+                        Text("Rollcall is still getting to know your photos: \(s.cameraDone.formatted()) of \(s.cameraTotal.formatted()) so far.")
+                            .font(Theme.serif(.footnote, italic: true))
+                            .foregroundStyle(Theme.ink2)
+                    }
+                }
+                .padding(Theme.pad)
+            }
+            .paper()
+            .navigationTitle("Your library")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private var summary: String {
+        guard let s = model.stats, let oldest = s.oldest else { return "Rollcall hasn't read your library yet." }
+        return "Your photos go back to \(oldest.formatted(.dateTime.month(.wide).year()))."
+    }
+
+    private var rows: [(String, String)] {
+        let s = model.stats ?? LibraryStats()
+        return [("Photos", (s.photos + s.videos).formatted()),
+                ("Days", s.days.formatted()),
+                ("Places by name", model.venues.count.formatted()),
+                ("Cities", model.cities.count.formatted()),
+                ("Countries", model.countryCount.formatted()),
+                ("Stories", model.stories.count.formatted())]
     }
 }

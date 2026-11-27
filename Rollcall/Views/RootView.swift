@@ -42,6 +42,8 @@ enum Route: Hashable {
     case story(String)  // a day key
     case venue(String)  // Venue.id
     case search(String)
+    case insight(String)  // Insight.id
+    case insights
 }
 
 extension View {
@@ -52,6 +54,8 @@ extension View {
             case .story(let day): StoryView(day: day)
             case .venue(let id): VenueView(id: id)
             case .search(let query): SearchView(initial: query)
+            case .insight(let id): InsightView(id: id)
+            case .insights: InsightsListView()
             }
         }
     }

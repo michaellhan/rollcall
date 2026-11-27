@@ -17,7 +17,8 @@ no TestFlight, no server push. See README.md for the plan.
   `xcrun simctl io booted screenshot out.png`. Add `-openDay YYYY-MM-DD` to the launch to open a day screen (plus `-openPhoto N` for its Nth photo),
   `-openDescribe 1` for the hidden developer menu (describing, model, spending, API key), `-openAsk 1` for the chat
   (`-openChat ID` to open a saved one), `-ask "QUESTION"` to ask one, `-search WORDS` to run a search,
-  `-openTab home|ask|places|stories` for a tab, or `-openStory YYYY-MM-DD` for a day's story (writes it if missing and a key is set).
+  `-openTab home|ask|places|stories` for a tab, `-openStory YYYY-MM-DD` for a day's story (writes it if missing and a key is set), or
+  `-openInsight N` for Home's Nth insight.
 - On the phone, the developer menu opens by long-pressing the "Rollcall" title on Home.
 - The index lives in the app's `Library/Application Support/rollcall.sqlite`
   (`xcrun simctl get_app_container booted com.mhan.rollcall data`); inspect it with `sqlite3`.
@@ -38,6 +39,10 @@ no TestFlight, no server push. See README.md for the plan.
   prints, chips, cards). `RootView` is the tab bar (Home, Ask, Places, Stories) and `Route` + `.routes()` the
   navigation. `DeveloperView` is the hidden menu; keys, models and cost never appear elsewhere. Anti-overlap with
   Apple Photos: no photo grids as a main surface, no "On this day"; photos appear as evidence next to words.
+- `Data/Insights.swift`: what Home's "Rollcall noticed" shows, computed from the index with no API calls
+  (favorite venue with usual weekday/time, else the fullest day; the first photo away from home; a place not
+  visited in a year) plus city tallies for Places. The wording is a template for now (`Insight.story`);
+  Claude-written prose would replace it and be cached. `InsightsTests` covers it.
 - Describing runs automatically after each sync when a key is set (`AppModel.autoDescribe`, on by default; not
   under XCTest). Stories reuse `Asker` with `AppModel.storyInstructions` appended to the system prompt.
 - `scripts/make-icon.swift` draws the app icon (light/dark/tinted) and launch mark into `Assets.xcassets`:

@@ -56,6 +56,11 @@ final class AppModel {
     // Memories
     var stories: [Story] = []
     var venues: [Venue] = []
+    /// What Rollcall noticed (computed from the index, no API calls), cities by days spent, Home's questions.
+    var insights: [Insight] = []
+    var cities: [CityTally] = []
+    var countryCount = 0
+    var askSuggestions: [String] = []
     /// Describing runs on its own after indexing (owner's call). Developer menu only.
     var autoDescribe = UserDefaults.standard.object(forKey: "autoDescribe") as? Bool ?? true {
         didSet { UserDefaults.standard.set(autoDescribe, forKey: "autoDescribe") }
@@ -158,6 +163,11 @@ final class AppModel {
             savedChats = try await db.chats()
             stories = try await db.stories()
             venues = try await db.venues()
+            let sightings = try await db.placeSightings()
+            cities = Insights.cities(sightings)
+            countryCount = Set(sightings.compactMap(\.place?.country)).count
+            insights = Insights.build(venues: venues, sightings: sightings)
+            askSuggestions = Insights.suggestions(venues: venues, insights: insights)
         } catch {
             lastError = "Couldn't read the index: \(error)"
         }
