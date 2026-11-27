@@ -1,0 +1,24 @@
+# XcodeGen spec. `xcodegen generate` writes Rollcall.xcodeproj from this file.
+name: Rollcall
+options:
+  bundleIdPrefix: com.mhan
+  deploymentTarget:
+    iOS: "18.0"
+targets:
+  Rollcall:
+    type: application
+    platform: iOS
+    sources: [Rollcall]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mhan.rollcall
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: 1
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Rollcall
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Rollcall reads your whole photo library (dates, places and what's in each photo) so you can ask questions about it."
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Rollcall uses your location to name the places in your photos."
