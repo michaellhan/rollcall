@@ -4,6 +4,12 @@ options:
   bundleIdPrefix: com.mhan
   deploymentTarget:
     iOS: "18.0"
+  xcodeVersion: "27.2"  # LastUpgradeCheck: stops Xcode offering "Update to recommended settings" again
+settings:
+  base:
+    # Xcode 27's recommended settings, kept here so regenerating doesn't bring the prompt back.
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    STRING_CATALOG_GENERATE_SYMBOLS: YES
 targets:
   Rollcall:
     type: application
